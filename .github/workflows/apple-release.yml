@@ -1,0 +1,99 @@
+name: Attach Apple release files
+run-name: Attach ${{ inputs.platform }} to ${{ inputs.version }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published release tag, such as 0.6.0
+        type: string
+        required: true
+      platform:
+        description: Missing release files to build
+        type: choice
+        options: [iOS, macOS]
+        required: true
+      iphone_runner:
+        description: Build the iOS device app on either Intel or Apple silicon
+        type: choice
+        options: [macos-15-intel, macos-15, macos-26]
+        default: macos-15-intel
+
+concurrency:
+  group: attach-${{ inputs.version }}-${{ inputs.platform }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  attach:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ${{ inputs.platform == 'iOS' && inputs.iphone_runner || 'macos-15' }}
+    timeout-minutes: 210
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+      ANILIST_CLIENT_ID: ${{ secrets.ANILIST_CLIENT_ID || vars.ANILIST_CLIENT_ID }}
+      MAL_CLIENT_ID: ${{ secrets.MAL_CLIENT_ID || vars.MAL_CLIENT_ID }}
+      MANGABAKA_CLIENT_ID: ${{ secrets.MANGABAKA_CLIENT_ID || vars.MANGABAKA_CLIENT_ID }}
+    steps:
+      - name: Verify existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          test "$(gh release view "$RELEASE_VERSION" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = false
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.version }}
+          submodules: true
+          persist-credentials: false
+      - name: Read the tagged build version
+        id: version
+        run: bash scripts/release-version.sh
+      - uses: ./.github/actions/setup
+        with:
+          gradle-cache: "false"
+          rust: ${{ inputs.platform == 'macOS' && 'desktop' || 'none' }}
+          memory: |
+            app.version=${{ steps.version.outputs.name }}
+            org.gradle.jvmargs=-Xmx6g -XX:+UseParallelGC -Dfile.encoding=UTF-8
+            kotlin.daemon.jvmargs=-Xmx1g
+      - name: Build the iPhone and iPad app and store source
+        if: inputs.platform == 'iOS'
+        env:
+          VERSION: ${{ steps.version.outputs.name }}
+          CODE: ${{ steps.version.outputs.args }}
+          HOMEBREW_NO_AUTO_UPDATE: 1
+        run: |
+          brew install xcodegen
+          cd iosApp
+          xcodegen
+          xcodebuild -project Sumizuri.xcodeproj -scheme Sumizuri -configuration Release \
+            -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="${CODE##*=}" build
+          cd ..
+          mkdir Payload
+          cp -R iosApp/build/Build/Products/Release-iphoneos/Sumizuri.app Payload/
+          bash scripts/ios-share-group.sh Payload/Sumizuri.app
+          zip -qry Sumizuri-ios-unsigned.ipa Payload
+          node scripts/altstore-source.js
+      - name: Build the Apple silicon disk image
+        if: inputs.platform == 'macOS'
+        run: |
+          test "$(uname -m)" = arm64
+          ./gradlew :app:desktop:packageReleaseDmg ${{ steps.version.outputs.args }}
+          cp app/desktop/build/compose/binaries/main-release/dmg/*.dmg Sumizuri-macos-arm64.dmg
+      - name: Add missing files without replacing existing downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for file in Sumizuri-ios-unsigned.ipa Sumizuri-altstore.json Sumizuri-macos-arm64.dmg; do
+            if [[ -f "$file" ]]; then
+              existing=$(gh release view "$RELEASE_VERSION" --json assets --jq '.assets[].name')
+              if ! grep -Fxq "$file" <<< "$existing"; then
+                gh release upload "$RELEASE_VERSION" "$file"
+              fi
+            fi
+          done
