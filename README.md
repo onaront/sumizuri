@@ -7,13 +7,15 @@
 </p>
 
 <p align="center">
-  <a href="https://sumizuri.notakari.com"><b>Website</b></a> &nbsp;·&nbsp;
-  <a href="https://github.com/Sumizuri/sumizuri/releases/latest"><b>Download</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/onaront/sumizuri"><b>Repository</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/onaront/sumizuri/releases/latest"><b>Download</b></a> &nbsp;·&nbsp;
   <a href="https://sumizuri.notakari.com/guides"><b>Guides</b></a> &nbsp;·&nbsp;
-  <a href="https://discord.gg/JZaqv5VFj7"><b>Discord</b></a>
+  <a href="https://discord.gg/JZaqv5VFj7"><b>Upstream Discord</b></a>
 </p>
 
 ---
+
+This [Sumizuri](https://github.com/Sumizuri/sumizuri) fork is maintained by [onaront](https://github.com/onaront). In **Settings → Language learning**, enable learning, import a Yomitan v3 ZIP, then try **Word lookup**. Profiles, dictionaries and optional lookup history stay on this device. Title previews are available in settings. The reader and player still use their original controls.
 
 Sumizuri is one app for the things you read and watch. Open files from your device, or connect it to sources you choose. It keeps your library, progress and settings, and can sync them between devices through a server you host yourself.
 
@@ -40,7 +42,7 @@ Sumizuri is one app for the things you read and watch. Open files from your devi
 
 ## Download
 
-Android 7.0 and newer, Android TV and Google TV, iPhone and iPad (iOS 15 and newer, installed with a sideloading tool), Windows, Mac (Apple silicon) and Linux. Get the newest version from the [download page](https://sumizuri.notakari.com/download) or the [releases](https://github.com/Sumizuri/sumizuri/releases/latest). If you are not sure which Android or TV file to take, take **Universal**.
+Android 7.0 and newer, Android TV and Google TV, iPhone and iPad (iOS 15 and newer, installed with a sideloading tool), Windows, Mac (Apple silicon) and Linux. Get the newest version from the [fork releases](https://github.com/onaront/sumizuri/releases/latest). If you are not sure which Android or TV file to take, take **Universal**.
 
 ## Install
 
@@ -58,7 +60,7 @@ The TV app is its own app, with **TV** in the file name.
 
 1. On the TV, install **Downloader** from the Play Store.
 2. Let Downloader install apps. On Google TV, open **Settings**, **Apps**, **Security and restrictions**, **Unknown sources** and turn on Downloader.
-3. In Downloader, open `sumizuri.notakari.com/download`, pick **TV** and download the **Universal** file.
+3. In Downloader, open `github.com/onaront/sumizuri/releases/latest` and download `Sumizuri-TV-universal.apk` if available.
 4. Press **Install**.
 
 You can also copy the file to a USB stick and open it with a file manager on the TV.
@@ -86,13 +88,13 @@ A free Apple ID makes an app that lasts **7 days**, and the tool renews it while
 4. In AltStore, open **My Apps**, press **+** and pick the `.ipa`.
 5. Leave AltServer running on your computer, so AltStore can renew the app every week.
 
-To get new versions inside AltStore, add the Sumizuri source in its **Sources** tab:
+To get new versions inside AltStore, add the **Sumizuri (onaront)** source in its **Sources** tab:
 
 ```
-https://github.com/Sumizuri/sumizuri/releases/latest/download/Sumizuri-altstore.json
+https://github.com/onaront/sumizuri/releases/latest/download/Sumizuri-altstore.json
 ```
 
-SideStore and other stores that read AltStore sources take the same link. The newest `.ipa` is always at `https://github.com/Sumizuri/sumizuri/releases/latest/download/Sumizuri-ios-unsigned.ipa`.
+SideStore and other stores that read AltStore sources take the same link. The newest `.ipa` is always at `https://github.com/onaront/sumizuri/releases/latest/download/Sumizuri-ios-unsigned.ipa`.
 
 #### With Xcode, if you have a Mac
 
@@ -151,7 +153,7 @@ You need JDK 21, and the Android SDK for the Android app.
 Clone with its submodules. They are the code the app shares with the [sync server](https://github.com/Sumizuri/sync) and [Hashiri](https://github.com/Sumizuri/Hashiri), the engine that runs the sources. In a clone you have, run `git submodule update --init`.
 
 ```bash
-git clone --recurse-submodules https://github.com/Sumizuri/sumizuri.git
+git clone --recurse-submodules https://github.com/onaront/sumizuri.git
 ```
 
 ```bash

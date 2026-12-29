@@ -4,7 +4,7 @@ Thank you for wanting to help. This page says how to report a bug, translate the
 
 ## Ways to help
 
-- **Report a bug.** Open an [issue](https://github.com/Sumizuri/sumizuri/issues). Say what you did, what you expected, and what happened. Add your app version, your device or system, and a screenshot if it helps. The logs in Settings, Diagnostics also help a lot.
+- **Report a bug.** Open an [issue](https://github.com/onaront/sumizuri/issues). Say what you did, what you expected, and what happened. Add your app version, your device or system, and a screenshot if it helps. The logs in Settings, Diagnostics also help a lot.
 - **Ask for a feature.** Open an issue and say what you want to do and why. A small idea is fine.
 - **Translate the app.** Open Settings, Layout, Language in the app, then **Translate the app**. Your lines go to [Sumizuri/translations](https://github.com/Sumizuri/translations) for review. You do not need git for this. Please do not change the translated `values-*` files by hand, since they are filled from there.
 - **Send code.** Read the rest of this page first.
@@ -27,7 +27,7 @@ You need JDK 21, and the Android SDK for the Android app. Android Studio brings 
 Clone with its submodules. They are the code the app shares with the [sync server](https://github.com/Sumizuri/sync) and [Hashiri](https://github.com/Sumizuri/Hashiri), the engine that runs the sources. In a clone you have, run `git submodule update --init`.
 
 ```bash
-git clone --recurse-submodules https://github.com/Sumizuri/sumizuri.git
+git clone --recurse-submodules https://github.com/onaront/sumizuri.git
 ```
 
 ```bash

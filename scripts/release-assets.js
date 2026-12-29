@@ -74,7 +74,23 @@ async function start({ github, core, owner, repo, sha, ref, version }) {
   const shown = releases.filter((release) => !release.draft).map((release) => release.tag_name);
   const last = shown.sort(compareVersions).at(-1);
   if (last && compareVersions(version, last) <= 0) throw new Error(`${version} is not newer than ${last}, the newest release`);
-  const notes = notesSince(last);
+  // The first fork release starts with the learning changes, excluding upstream history.
+  const notes = !last && owner === "onaront"
+    ? [
+        "## Language learning",
+        "Open **Settings → Language learning**, enable learning and import a Yomitan v3 dictionary ZIP.",
+        "- Search offline by word, reading or kanji, including common Japanese inflections.",
+        "- Set dictionary priority per profile, preview a title and save lookup history if desired.",
+        "- Show frequency and pitch data from imported dictionaries and look up words inside definitions.",
+        "",
+        "The new lookups are available in settings. Reader and player controls are unchanged.",
+        "",
+        "## iPhone and iPad",
+        "Add this source in AltStore or SideStore once the iOS assets are attached.",
+        "",
+        `https://github.com/${owner}/${repo}/releases/latest/download/Sumizuri-altstore.json`,
+      ].join("\n")
+    : notesSince(last);
   await github.rest.git.createRef({ owner, repo, ref: `refs/tags/${version}`, sha });
   const made = await github.rest.repos.createRelease({
     owner,

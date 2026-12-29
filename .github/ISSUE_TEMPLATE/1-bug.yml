@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Please update to the [newest release](https://github.com/Sumizuri/sumizuri/releases/latest) first, and look for an open issue about it. One problem per issue.
+        Please update to the [newest release](https://github.com/onaront/sumizuri/releases/latest) first, and look for an open issue about it. One problem per issue.
 
         A problem with one source goes to whoever made that source. A problem with your own sync server goes to [Sumizuri/sync](https://github.com/Sumizuri/sync/issues).
   - type: dropdown

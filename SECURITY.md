@@ -10,7 +10,7 @@ The sync server follows the same rule. Run the newest image, `ghcr.io/sumizuri/s
 
 Please do not open a public issue, and do not post it on Discord.
 
-Report it in private on GitHub: open the [Security tab](https://github.com/Sumizuri/sumizuri/security) and click **Report a vulnerability**, or go straight to the [report form](https://github.com/Sumizuri/sumizuri/security/advisories/new).
+Report it in private on GitHub: open the [Security tab](https://github.com/onaront/sumizuri/security) and click **Report a vulnerability**, or go straight to the [report form](https://github.com/onaront/sumizuri/security/advisories/new).
 
 Please include:
 

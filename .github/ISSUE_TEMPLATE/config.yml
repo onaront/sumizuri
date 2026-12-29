@@ -4,7 +4,7 @@ contact_links:
     url: https://discord.gg/JZaqv5VFj7
     about: Ask on the Discord, where others can help too.
   - name: Security problem
-    url: https://github.com/Sumizuri/sumizuri/security/advisories/new
+    url: https://github.com/onaront/sumizuri/security/advisories/new
     about: Report it in private, never in a public issue.
   - name: Sync server
     url: https://github.com/Sumizuri/sync/issues/new/choose

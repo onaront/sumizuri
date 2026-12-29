@@ -162,7 +162,7 @@ private val Links = listOf(
         Res.string.about_website,
         Res.string.about_website_hint,
         Icons.Outlined.Public,
-        "https://sumizuri.notakari.com",
+        "https://github.com/onaront/sumizuri/releases/latest",
     ),
     CommunityLink(
         Res.string.about_discord,
@@ -174,12 +174,12 @@ private val Links = listOf(
         Res.string.about_github,
         Res.string.about_github_hint,
         Icons.Outlined.Code,
-        "https://github.com/Sumizuri/sumizuri",
+        "https://github.com/onaront/sumizuri",
     ),
     CommunityLink(
         Res.string.about_issues,
         Res.string.about_issues_hint,
         Icons.Outlined.BugReport,
-        "https://github.com/Sumizuri/sumizuri/issues",
+        "https://github.com/onaront/sumizuri/issues",
     ),
 )

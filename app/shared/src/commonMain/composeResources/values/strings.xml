@@ -1224,8 +1224,8 @@
     <string name="about_licenses_hint">Libraries used by the app</string>
     <string name="about_licenses_note">Each library is distributed under its own license.</string>
     <string name="about_community">Community</string>
-    <string name="about_website">Website</string>
-    <string name="about_website_hint">Downloads, guides and news</string>
+    <string name="about_website">Releases</string>
+    <string name="about_website_hint">Downloads and release notes for the onaront fork</string>
     <string name="about_discord">Discord</string>
     <string name="about_discord_hint">Ask questions and chat with other readers</string>
     <string name="about_github">GitHub</string>

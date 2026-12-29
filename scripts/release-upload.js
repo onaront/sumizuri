@@ -2,7 +2,7 @@
 const fs = require("fs");
 
 const token = process.env.GITHUB_TOKEN;
-const repo = process.env.GITHUB_REPO || "Sumizuri/sumizuri";
+const repo = process.env.GITHUB_REPO || process.env.GITHUB_REPOSITORY || "onaront/sumizuri";
 const [tag, ...files] = process.argv.slice(2);
 if (!token) throw new Error("GITHUB_TOKEN is missing");
 if (!tag || files.length === 0) throw new Error("usage: node release-upload.js <tag> <file>...");
