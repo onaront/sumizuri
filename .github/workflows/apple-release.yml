@@ -17,7 +17,11 @@ on:
         description: Build the iOS device app on either Intel or Apple silicon
         type: choice
         options: [macos-15-intel, macos-15, macos-26]
-        default: macos-15-intel
+        default: macos-15
+      retries:
+        description: Remaining retries if GitHub does not assign a Mac (0 to 8)
+        type: number
+        default: 0
 
 concurrency:
   group: attach-${{ inputs.version }}-${{ inputs.platform }}
@@ -97,3 +101,37 @@ jobs:
               fi
             fi
           done
+
+  retry-unassigned:
+    needs: attach
+    if: always() && github.ref == 'refs/heads/main' && inputs.retries > 0 && needs.attach.result != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+    steps:
+      - name: Retry only when GitHub could not assign a runner
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const { version, platform, iphone_runner, retries } = context.payload.inputs;
+            const remaining = Number(retries);
+            if (!Number.isInteger(remaining) || remaining < 1 || remaining > 8) return;
+            const { data } = await github.rest.actions.listJobsForWorkflowRun({
+              ...context.repo, run_id: context.runId, filter: "latest",
+            });
+            const job = data.jobs.find(item => item.name === "attach");
+            if (!job || job.runner_id || job.steps?.length || job.conclusion !== "cancelled") return;
+            const { data: notes } = await github.rest.checks.listAnnotations({
+              ...context.repo, check_run_id: job.id,
+            });
+            if (!notes.some(note => note.message.includes("not acquired by Runner"))) return;
+            const { data: release } = await github.rest.repos.getReleaseByTag({ ...context.repo, tag: version });
+            const files = platform === "iOS" ? ["Sumizuri-ios-unsigned.ipa", "Sumizuri-altstore.json"] : ["Sumizuri-macos-arm64.dmg"];
+            if (files.every(name => release.assets.some(asset => asset.name === name))) return;
+            await github.rest.actions.createWorkflowDispatch({
+              ...context.repo, workflow_id: "apple-release.yml", ref: "main",
+              inputs: { version, platform, iphone_runner, retries: String(remaining - 1) },
+            });
