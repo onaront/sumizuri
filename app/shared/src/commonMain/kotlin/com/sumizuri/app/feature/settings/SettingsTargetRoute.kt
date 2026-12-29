@@ -21,6 +21,7 @@ import com.sumizuri.app.feature.settings.data.StorageDownloadsRoute
 import com.sumizuri.app.feature.settings.data.StorageImagesRoute
 import com.sumizuri.app.feature.settings.data.StorageReaderRoute
 import com.sumizuri.app.feature.settings.data.StorageRoute
+import com.sumizuri.app.feature.settings.learning.LanguageLearningRoute
 import com.sumizuri.app.feature.settings.library.ChapterListRoute
 import com.sumizuri.app.feature.settings.library.LibraryUpdatesRoute
 import com.sumizuri.app.feature.settings.library.ShowRulesRoute
@@ -76,6 +77,7 @@ fun SettingsTargetRoute(target: SettingsTarget, onBack: () -> Unit, onOpen: (Set
         SettingsTarget.LibraryUpdates -> LibraryUpdatesRoute(onBack) { onOpen(SettingsTarget.Shelves) }
         SettingsTarget.MissingSources -> MissingSourcesRoute(onBack, onMove, onMigrate)
         SettingsTarget.Reading -> ReadingRoute(onBack)
+        SettingsTarget.LanguageLearning -> LanguageLearningRoute(onBack)
         SettingsTarget.Player -> PlayerSettingsRoute(onBack)
         SettingsTarget.Storage -> StorageRoute(onBack, onOpen)
         SettingsTarget.StorageDownloads -> StorageDownloadsRoute(onBack, onOpen)

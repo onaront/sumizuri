@@ -21,6 +21,7 @@ import com.sumizuri.app.data.download.Downloader
 import com.sumizuri.app.data.download.EpisodeChoices
 import com.sumizuri.app.data.download.SavedChapterMoves
 import com.sumizuri.app.data.language.Languages
+import com.sumizuri.app.data.learning.LearningStore
 import com.sumizuri.app.data.library.AltNameLookup
 import com.sumizuri.app.data.library.CategoryRepository
 import com.sumizuri.app.data.library.ChapterCarry
@@ -126,6 +127,7 @@ class AppContainer(
     // The covers of the library, kept so they show with no connection.
     val keptCovers = KeptCovers(keptCoverFolder(databasePath))
     val settings = SettingsRepository(database, shared)
+    val learning by lazy { LearningStore("$databasePath.learning.sqlite") }
 
     // The other pictures of the title pages, such as of the cast and the episodes, kept for the same reason.
     val titlePictures =

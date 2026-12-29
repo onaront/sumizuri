@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PieChart
 import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.TouchApp
@@ -108,6 +109,9 @@ import com.sumizuri.app.shared.resources.hide_age_rated
 import com.sumizuri.app.shared.resources.home_widgets_hint
 import com.sumizuri.app.shared.resources.home_widgets_title
 import com.sumizuri.app.shared.resources.incognito_mode
+import com.sumizuri.app.shared.resources.learn_dictionaries
+import com.sumizuri.app.shared.resources.learn_lookup
+import com.sumizuri.app.shared.resources.learn_profile
 import com.sumizuri.app.shared.resources.legal_title
 import com.sumizuri.app.shared.resources.lock_after
 import com.sumizuri.app.shared.resources.lock_now
@@ -181,6 +185,8 @@ import com.sumizuri.app.shared.resources.settings_home_parts
 import com.sumizuri.app.shared.resources.settings_import_page
 import com.sumizuri.app.shared.resources.settings_import_page_hint
 import com.sumizuri.app.shared.resources.settings_language
+import com.sumizuri.app.shared.resources.settings_language_learning
+import com.sumizuri.app.shared.resources.settings_language_learning_hint
 import com.sumizuri.app.shared.resources.settings_layout
 import com.sumizuri.app.shared.resources.settings_library_updates
 import com.sumizuri.app.shared.resources.settings_logs
@@ -297,6 +303,7 @@ internal fun settingsPages(now: SettingsNow, opens: SettingsOpens): List<Setting
         // Reading: the reader, the player and every key, tap and gesture in one place.
         add(page(SettingsGroup.Reading, Icons.Outlined.AutoStories, stringResource(Res.string.settings_reading), "$readerMode · $font · ${now.reader.fontSize}", listOf(Res.string.reader_default_mode, Res.string.reader_scale, Res.string.reader_quality, Res.string.reader_background, Res.string.reader_gap, Res.string.reader_width, Res.string.reader_dual, Res.string.reader_invert_taps, Res.string.reader_font, Res.string.reader_text_align, Res.string.reader_text_size, Res.string.reader_line_height, Res.string.reader_paragraph_gap, Res.string.reader_keep_on, Res.string.reader_hide_bars, Res.string.reader_inline_next, Res.string.reader_counts_at, Res.string.reader_brightness, Res.string.reader_warmth, Res.string.reader_auto_speed, Res.string.reader_wpm), SettingsTarget.Reading))
         add(page(SettingsGroup.Reading, Icons.Outlined.PlayCircle, stringResource(Res.string.settings_player), stringResource(Res.string.settings_player_hint), listOf(Res.string.player_set_speed, Res.string.player_set_quality, Res.string.player_set_resume, Res.string.player_set_auto_next, Res.string.player_set_watched, Res.string.player_set_seek, Res.string.player_set_skip, Res.string.player_set_double_tap, Res.string.player_set_hold_speed, Res.string.player_set_show_subtitles, Res.string.player_set_language), SettingsTarget.Player))
+        add(page(SettingsGroup.Reading, Icons.Outlined.School, stringResource(Res.string.settings_language_learning), stringResource(Res.string.settings_language_learning_hint), listOf(Res.string.learn_profile, Res.string.learn_dictionaries, Res.string.learn_lookup), SettingsTarget.LanguageLearning))
         add(page(SettingsGroup.Reading, Icons.Outlined.TouchApp, stringResource(Res.string.controls_title), stringResource(Res.string.controls_hint), controlsItems, SettingsTarget.Controls))
 
         // Data: what is kept and moved, the backups, and the tools that mend the library.

@@ -26,6 +26,7 @@ enum class SettingsTarget {
     Downloads,
     DownloadOptions,
     Reading,
+    LanguageLearning,
     Player,
     Controls,
     Storage,
@@ -110,4 +111,5 @@ internal val NewPages =
         SettingsTarget.Widgets,
         SettingsTarget.ShowRules,
         SettingsTarget.Languages,
+        SettingsTarget.LanguageLearning,
     )
