@@ -4754,4 +4754,22 @@
     <string name="learn_scan_region">Tap outlined text or scan an area</string>
     <string name="learn_scan_paused">Automatic scanning paused</string>
     <string name="learn_ocr_button">OCR</string>
+    <string name="ocr_engine">OCR engine</string>
+    <string name="ocr_apple">Apple Vision</string>
+    <string name="ocr_local">On-device models</string>
+    <string name="ocr_automatic">Automatic · Lens first</string>
+    <string name="ocr_lens">Google Lens</string>
+    <string name="ocr_hayai">Hayai OCR</string>
+    <string name="ocr_mokuro">Mokuro only</string>
+    <string name="ocr_mokuro_hint">Import matching Mokuro text in reader settings under Pages. No images are scanned.</string>
+    <string name="ocr_google_hint">Google Lens receives page images and manual selections. This unofficial integration needs a key authorized for Lens.</string>
+    <string name="ocr_hayai_hint">Your Hayai server receives text areas located on this device and any manual selections. On desktop and Android, install the local models for automatic detection.</string>
+    <string name="ocr_fallback">When Lens fails or finds nothing, use on-device recognition if available.</string>
+    <string name="ocr_privacy">Uploads include nearby pages or the whole chapter if enabled. Incognito stays local. Select the local engine or Mokuro only to stop uploads.</string>
+    <string name="ocr_configure">Replace connection settings</string>
+    <string name="ocr_address">HTTPS server URL</string>
+    <string name="ocr_token">Bearer token (optional)</string>
+    <string name="ocr_key">Lens API key</string>
+    <string name="ocr_key_error">Could not protect the key on this device.</string>
+    <string name="ocr_allow">Allow uploads and save</string>
 </resources>

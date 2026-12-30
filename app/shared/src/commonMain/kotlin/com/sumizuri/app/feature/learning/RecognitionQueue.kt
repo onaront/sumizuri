@@ -23,7 +23,9 @@ internal class RecognitionQueue(
     private val privateMode: Boolean,
     val cropped: Boolean,
     val japanese: Boolean = true,
+    config: OcrConfig = OcrConfig(),
 ) {
+    val provider = OcrProvider(effectiveOcr(config, privateMode), japanese)
     val total get() = pages.size
     val results = mutableStateMapOf<String, List<Bubble>>()
     var failures by mutableIntStateOf(0)
@@ -36,7 +38,12 @@ internal class RecognitionQueue(
     var manualFailed by mutableStateOf(false)
     private val lock = Mutex()
 
-    private fun key(page: String) = recognitionKey(title, chapter, page)
+    private fun importedKey(page: String) = recognitionKey(title, chapter, "mokuro|$page")
+
+    private fun key(page: String): String {
+        val config = provider.config
+        return recognitionKey(title, chapter, "${config.engine}|${config.endpoint}|$japanese|$page")
+    }
 
     fun pageAt(index: Int) = if (index in 0 until total) pages.keyOf(index) else null
 
@@ -48,7 +55,7 @@ internal class RecognitionQueue(
         try {
             val matches = withContext(Dispatchers.Default) {
                 // Use the displayed pixels. The page cache owns these slices.
-                checkNotNull(nativeOcr).recognize(captureArea(rect, slices), japanese)
+                provider.region(rect, slices)
             }
             if (matches.isEmpty()) {
                 manualEmpty = true
@@ -68,10 +75,10 @@ internal class RecognitionQueue(
 
     suspend fun import(body: String) = withContext(Dispatchers.Default) {
         val names = (0 until pages.size).map { requireNotNull(pages.keyOf(it)) }
-        val imported = mokuroPages(body, names.map(::key))
+        val imported = mokuroPages(body, names.map(::importedKey))
         lock.withLock {
             if (!privateMode) store.cachePages(imported)
-            results.putAll(names.associateWith { imported.getValue(key(it)) })
+            results.putAll(names.associateWith { imported.getValue(importedKey(it)) })
             failures = 0
             errors.clear()
             revision++
@@ -109,32 +116,41 @@ internal class RecognitionQueue(
                     lock.withLock {
                         if (page in results) return@withLock
                         val id = key(page)
-                        val cached = if (privateMode) null else store.cachedPage(id)
+                        val engine = provider.config.engine
+                        val cached = if (privateMode) {
+                            null
+                        } else {
+                            store.cachedPage(importedKey(page))
+                                ?: if (engine == OcrEngine.Mokuro) null else store.cachedPage(id)
+                        }
                         if (cached != null) {
                             results[page] = cached
                             return@withLock
                         }
                         val native = nativeOcr
-                        if (open == null && native == null) return@withLock
+                        if (engine == OcrEngine.Mokuro) return@withLock
+                        if (engine == OcrEngine.Local && open == null && native == null) return@withLock
                         val slices = checkNotNull(pages.read(next))
                         val blocks = try {
-                            if (native != null) {
-                                native.page(slices, japanese) { context.ensureActive() }
-                            } else {
-                                val reader = sight ?: checkNotNull(open).invoke().also { sight = it }
-                                val pixels = PagePixels(slices.map(::PixelRows))
-                                reader.read(pixels) { context.ensureActive() }.mapNotNull { found ->
-                                    val rect = found.lifted.box
-                                    val w = pixels.width
-                                    val h = pixels.height
-                                    val l = (rect.left / w).coerceIn(0f, 1f)
-                                    val t = (rect.top / h).coerceIn(0f, 1f)
-                                    val r = (rect.right / w).coerceIn(0f, 1f)
-                                    val b = (rect.bottom / h).coerceIn(0f, 1f)
-                                    if (r <= l || b <= t || found.text.isBlank()) {
-                                        null
-                                    } else {
-                                        Bubble(l, t, r, b, found.text, found.lifted.inColumns)
+                            provider.page(slices, { context.ensureActive() }) {
+                                if (native != null) {
+                                    native.page(slices, japanese) { context.ensureActive() }
+                                } else {
+                                    val reader = sight ?: checkNotNull(open).invoke().also { sight = it }
+                                    val pixels = PagePixels(slices.map(::PixelRows))
+                                    reader.read(pixels) { context.ensureActive() }.mapNotNull { found ->
+                                        val rect = found.lifted.box
+                                        val w = pixels.width
+                                        val h = pixels.height
+                                        val l = (rect.left / w).coerceIn(0f, 1f)
+                                        val t = (rect.top / h).coerceIn(0f, 1f)
+                                        val r = (rect.right / w).coerceIn(0f, 1f)
+                                        val b = (rect.bottom / h).coerceIn(0f, 1f)
+                                        if (r <= l || b <= t || found.text.isBlank()) {
+                                            null
+                                        } else {
+                                            Bubble(l, t, r, b, found.text, found.lifted.inColumns)
+                                        }
                                     }
                                 }
                             }

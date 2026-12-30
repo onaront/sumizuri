@@ -47,7 +47,7 @@ internal fun StudyImage(
     val study = LocalStudy.current
     val queue = LocalScan.current
     val blocks = queue?.results?.get(page).orEmpty()
-    if (study == null || queue == null || (blocks.isEmpty() && !queue.selecting && nativeOcr == null)) {
+    if (study == null || queue == null || (blocks.isEmpty() && !queue.selecting && !queue.provider.manual)) {
         SlicedImage(slices, modifier, fit, bias, visible, pageWordsPainter(page))
         return
     }
@@ -166,9 +166,9 @@ private fun Capture(block: Bubble, slices: List<ImageBitmap>) {
     if (failed) Text(stringResource(Res.string.learn_capture_error), color = MaterialTheme.colorScheme.error)
 }
 
-internal fun captureArea(block: Rect, slices: List<ImageBitmap>): ByteArray {
+internal fun captureArea(block: Rect, slices: List<ImageBitmap>, limit: Int = 2048): ByteArray {
     val box = block.inPicture(Rect(0f, 0f, slices.first().width.toFloat(), slices.sumOf { it.height }.toFloat()))
-    val scale = minOf(1f, 2048f / maxOf(box.width, box.height))
+    val scale = minOf(1f, limit.toFloat() / maxOf(box.width, box.height))
     val image = ImageBitmap(maxOf(1, (box.width * scale).toInt()), maxOf(1, (box.height * scale).toInt()))
     val canvas = Canvas(image)
     canvas.scale(scale, scale)

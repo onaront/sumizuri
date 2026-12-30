@@ -22,7 +22,14 @@ internal fun visionBox(x: Double, y: Double, width: Double, height: Double, text
 
 // Overlap strips so a line cut at a seam can be read in full. Each strip owns
 // the lines whose centers lie between its two overlap midpoints.
-internal fun NativeOcr.page(slices: List<ImageBitmap>, japanese: Boolean, check: () -> Unit): List<Bubble> = buildList {
+internal suspend fun NativeOcr.page(slices: List<ImageBitmap>, japanese: Boolean, check: () -> Unit): List<Bubble> =
+    scanStrips(slices, check) { recognize(captureArea(it, slices), japanese) }
+
+internal suspend fun scanStrips(
+    slices: List<ImageBitmap>,
+    check: () -> Unit,
+    read: suspend (Rect) -> List<Bubble>,
+): List<Bubble> = buildList {
     val height = slices.sumOf { it.height }
     var start = 0
     while (start < height) {
@@ -31,7 +38,7 @@ internal fun NativeOcr.page(slices: List<ImageBitmap>, japanese: Boolean, check:
         val top = start.toFloat() / height
         val bottom = end.toFloat() / height
         val region = Rect(0f, top, 1f, bottom)
-        val lines = recognize(captureArea(region, slices), japanese)
+        val lines = read(region)
         for (line in lines) {
             val center = (line.top + line.bottom) * 0.5f * (end - start)
             if ((start > 0 && center < 128) || (end < height && center >= end - start - 128)) continue

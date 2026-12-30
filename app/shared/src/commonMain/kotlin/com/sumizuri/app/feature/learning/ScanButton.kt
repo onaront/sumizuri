@@ -19,7 +19,7 @@ import com.sumizuri.app.ui.language.stringResource
 @Composable
 internal fun BoxScope.ScanButton(visible: Boolean, index: Int, hideControls: () -> Unit) {
     val queue = LocalScan.current ?: return
-    if (nativeOcr == null) return
+    if (!queue.provider.manual) return
     val page = queue.pageAt(index) ?: return
     LaunchedEffect(page) {
         queue.selecting = false

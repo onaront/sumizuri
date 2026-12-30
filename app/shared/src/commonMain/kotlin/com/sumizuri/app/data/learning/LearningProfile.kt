@@ -2,6 +2,16 @@ package com.sumizuri.app.data.learning
 
 import kotlinx.serialization.Serializable
 
+enum class OcrEngine { Local, Automatic, Lens, Hayai, Mokuro }
+
+@Serializable
+data class OcrConfig(
+    val engine: OcrEngine = OcrEngine.Local,
+    val endpoint: String = "",
+    val sealedKey: String = "",
+    val uploadAllowed: Boolean = false,
+)
+
 enum class Trigger { Tap, Hold, Hover, ShiftClick, Off }
 
 @Serializable
@@ -26,6 +36,7 @@ data class LearningProfile(
     val saved: List<SavedWord> = emptyList(),
     val highlight: Boolean = true,
     val scanChapter: Boolean = false,
+    val ocr: OcrConfig = OcrConfig(),
 )
 
 @Serializable
@@ -53,7 +64,7 @@ data class LearningSettings(
         return copy(
             active = name,
             profiles =
-            profiles + profile.copy(name = name, history = emptyList(), saved = emptyList()),
+            profiles + profile.copy(name = name, history = emptyList(), saved = emptyList(), ocr = OcrConfig()),
         )
     }
 

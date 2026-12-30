@@ -43,8 +43,10 @@ internal fun rememberScan(state: ReaderState, page: Int, study: Study?, translat
             state.settings.incognito,
             crop,
             study.profile.language == "ja",
+            study.profile.ocr,
         )
     }
+    DisposableEffect(queue) { onDispose { queue.provider.close() } }
     val at by rememberUpdatedState(page - start)
     val models = LocalAppContainer.current.pageModels
     val status by models.state.collectAsState()

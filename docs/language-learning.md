@@ -56,3 +56,21 @@ Apple Vision reads the page on the device. No separate model download is needed.
 If an outline is missing, show the reader controls and tap **OCR**. Tap the center of a bubble for a close scan, or drag a rectangle around just the text. Tap **Cancel** to return to normal reading. The manual crop comes from the displayed page and is not added to the recognition cache.
 
 The reader controls show scan status. Open **Pages** in reader settings for chapter progress, pause and resume, or a matching Mokuro file. If you want to scan a chapter again, clear recognized text in Language learning settings before reopening it. Clearing the cache also removes Mokuro imports.
+
+## Choosing an OCR engine
+
+Open **Settings → Language learning → OCR engine**. Each learning profile has its own choice. Newly created profiles start with on-device recognition. Reopen the reader after changing engines. Imported Mokuro pages take precedence over automatic recognition. Reimport older files if the reader cannot find them after upgrading.
+
+| Selection | How text is recognized | What the OCR provider receives |
+| --- | --- | --- |
+| Apple Vision on iOS or On-device models on desktop and Android | Local recognition, the default | Nothing |
+| Automatic · Lens first | Google Lens, then local recognition when Lens fails or returns no text | Page images and manual selections go to Google |
+| Google Lens | Google Lens without local fallback | Page images and manual selections go to Google |
+| Hayai OCR | The local engine finds text regions. Your server reads each crop. Use manual selection when detection misses a region. | Text crops and manual selections go to your server |
+| Mokuro only | Reads matching imported data. Open reader settings → Pages to import it. | Nothing |
+
+Lens uses an unofficial protocol and requires a key authorized for the Lens endpoint. A generic Google Cloud Vision key is not sufficient. Automatic uses the same credential. On desktop and Android, download the local models for fallback or automatic Hayai crop detection.
+
+For Hayai, enter an HTTPS server address and an optional bearer token. The client appends `/v1/ocr` when needed. It posts a JPEG in a multipart field named `image` and accepts a JSON `text` value or the first element of `texts`.
+
+Selecting a remote engine opens a confirmation dialog. Choosing **Allow uploads and save** permits automatic uploads for nearby pages and, if enabled, the entire chapter. Keys are protected with the device secret store. If the device cannot protect a key, saving it fails. To stop uploads, select the local engine or **Mokuro only**. Incognito reading disables remote OCR and persistent recognition caching.
