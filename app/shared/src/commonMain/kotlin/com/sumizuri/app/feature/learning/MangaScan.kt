@@ -35,7 +35,15 @@ internal fun rememberScan(state: ReaderState, page: Int, study: Study?, translat
     val chapter = segment?.chapterId ?: state.chapterId
     val crop = state.settings.cropBorders && state.mode != ReaderMode.Continuous
     val queue = remember(pages, study, chapter, state.settings.incognito) {
-        RecognitionQueue(study.store, state.titleId, chapter, pages, state.settings.incognito, crop)
+        RecognitionQueue(
+            study.store,
+            state.titleId,
+            chapter,
+            pages,
+            state.settings.incognito,
+            crop,
+            study.profile.language == "ja",
+        )
     }
     val at by rememberUpdatedState(page - start)
     val models = LocalAppContainer.current.pageModels

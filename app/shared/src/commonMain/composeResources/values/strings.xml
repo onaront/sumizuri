@@ -4746,4 +4746,12 @@
     <string name="player_set_subtitle_key_on">A key is set. Tap to change it.</string>
     <string name="download_every_sound">Save every sound</string>
     <string name="download_every_sound_hint">Keeps all the languages of an episode. It takes more room.</string>
+    <string name="learn_vision">Apple Vision scans manga on this device. Tap outlined text to look up words, or open the reader controls and choose OCR for a custom area.</string>
+    <string name="learn_region">Tap a bubble or drag around text</string>
+    <string name="learn_scanning">Scanning text…</string>
+    <string name="learn_scan_failed">Scan failed. Try a smaller area.</string>
+    <string name="learn_scan_empty">No text found. Try a closer scan.</string>
+    <string name="learn_scan_region">Tap outlined text or scan an area</string>
+    <string name="learn_scan_paused">Automatic scanning paused</string>
+    <string name="learn_ocr_button">OCR</string>
 </resources>

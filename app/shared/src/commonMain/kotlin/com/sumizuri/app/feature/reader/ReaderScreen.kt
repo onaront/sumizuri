@@ -33,6 +33,7 @@ import com.sumizuri.app.data.model.reader.ReaderMode
 import com.sumizuri.app.feature.elsewhere.ElsewhereNote
 import com.sumizuri.app.feature.learning.LocalScan
 import com.sumizuri.app.feature.learning.LocalStudy
+import com.sumizuri.app.feature.learning.ScanButton
 import com.sumizuri.app.feature.learning.rememberScan
 import com.sumizuri.app.feature.learning.rememberStudy
 import com.sumizuri.app.feature.reader.controls.ChaptersPanel
@@ -389,11 +390,11 @@ private fun Reader(state: ReaderState, actions: ReaderActions, translator: Reade
                         ),
                     )
                 }
+                ScanButton(controls && panel == DockPanel.None, shownPage) { controls = false }
             }
         }
     }
 }
 
-// The styles that open a panel at the side of a wide window.
 // How long a page must stay on the screen before its picture is kept as the place to go on from.
 private const val SnapshotAfterMs = 1500L

@@ -45,26 +45,39 @@ internal fun StudyImage(
     visible: (() -> ClosedFloatingPointRange<Float>?)?,
 ) {
     val study = LocalStudy.current
-    val blocks = LocalScan.current?.results?.get(page)
-    if (study == null || blocks.isNullOrEmpty()) {
+    val queue = LocalScan.current
+    val blocks = queue?.results?.get(page).orEmpty()
+    if (study == null || queue == null || (blocks.isEmpty() && !queue.selecting && nativeOcr == null)) {
         SlicedImage(slices, modifier, fit, bias, visible, pageWordsPainter(page))
         return
     }
-    var selected by remember(page, blocks) { mutableStateOf<Bubble?>(null) }
+    var selected by remember(page) { mutableStateOf<Bubble?>(null) }
     val width = slices.first().width
     val height = slices.sumOf { it.height }
-    val input = modifier.pointerInput(blocks, bias, study, width, height) {
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
-            val picture = pictureIn(size.toSize(), width, height, bias)
-            val bubble = blocks
-                .filter { it.bounds(picture).contains(down.position) }
-                .minByOrNull { (it.right - it.left) * (it.bottom - it.top) } ?: return@awaitEachGesture
-            val up = waitForUpOrCancellation() ?: return@awaitEachGesture
-            if ((up.position - down.position).getDistance() <= viewConfiguration.touchSlop) {
-                up.consume()
-                study.pause()
-                selected = bubble
+    val scope = rememberCoroutineScope()
+    var area by remember(page, queue.selecting) { mutableStateOf<Rect?>(null) }
+    val input = if (queue.selecting) {
+        modifier.selectRegion(page, width, height, bias, { area = it }) { rect ->
+            queue.selecting = false
+            study.pause()
+            scope.launch { selected = queue.region(slices, rect) }
+        }
+    } else if (blocks.isEmpty()) {
+        modifier
+    } else {
+        modifier.pointerInput(blocks, bias, study, width, height) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val picture = pictureIn(size.toSize(), width, height, bias)
+                val bubble = blocks
+                    .filter { it.bounds(picture).contains(down.position) }
+                    .minByOrNull { (it.right - it.left) * (it.bottom - it.top) } ?: return@awaitEachGesture
+                val up = waitForUpOrCancellation() ?: return@awaitEachGesture
+                if ((up.position - down.position).getDistance() <= viewConfiguration.touchSlop) {
+                    up.consume()
+                    study.pause()
+                    selected = bubble
+                }
             }
         }
     }
@@ -76,6 +89,11 @@ internal fun StudyImage(
         }
     }
     SlicedImage(slices, input, fit, bias, visible) { picture ->
+        area?.let { region ->
+            val box = region.inPicture(picture)
+            drawRect(Color(0x55008497), box.topLeft, box.size)
+            drawRect(Color.White, box.topLeft, box.size, style = Stroke(2.dp.toPx()))
+        }
         for (block in blocks) {
             val box = block.bounds(picture)
             if (block in highlighted) drawRect(Color(0x55F2AC00), box.topLeft, box.size)
@@ -131,7 +149,10 @@ private fun Capture(block: Bubble, slices: List<ImageBitmap>) {
         pending = file
         scope.launch {
             try {
-                val bytes = withContext(Dispatchers.Default) { capture(block, slices) }
+                val bytes =
+                    withContext(
+                        Dispatchers.Default,
+                    ) { captureArea(Rect(block.left, block.top, block.right, block.bottom), slices) }
                 withContext(Dispatchers.IO) { FileSystem.SYSTEM.write(file) { write(bytes) } }
                 save("bubble.jpg", file)
             } catch (e: Exception) {
@@ -145,8 +166,8 @@ private fun Capture(block: Bubble, slices: List<ImageBitmap>) {
     if (failed) Text(stringResource(Res.string.learn_capture_error), color = MaterialTheme.colorScheme.error)
 }
 
-private fun capture(block: Bubble, slices: List<ImageBitmap>): ByteArray {
-    val box = block.bounds(Rect(0f, 0f, slices.first().width.toFloat(), slices.sumOf { it.height }.toFloat()))
+internal fun captureArea(block: Rect, slices: List<ImageBitmap>): ByteArray {
+    val box = block.inPicture(Rect(0f, 0f, slices.first().width.toFloat(), slices.sumOf { it.height }.toFloat()))
     val scale = minOf(1f, 2048f / maxOf(box.width, box.height))
     val image = ImageBitmap(maxOf(1, (box.width * scale).toInt()), maxOf(1, (box.height * scale).toInt()))
     val canvas = Canvas(image)

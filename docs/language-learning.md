@@ -46,3 +46,13 @@ Enable **Hold words in novels for dictionary lookup**. Hold the first character 
 The overlay pauses while page translation is active. Incognito mode skips the recognition cache. Explicitly saved words and exported files persist. The cache uses the chapter and page address, so sources that refresh addresses may need a new scan or import.
 
 For EPUBs that supply ruby markup, learning mode shows the base spelling without inline reading annotations. Regular reading retains the original text. When a source supplies only flattened text, the app cannot separate readings from the base spelling.
+
+## Scanning manga on iPhone and iPad
+
+In **Settings → Language learning**, enable learning and **Tap recognized bubbles in manga**. Install a dictionary for word lookup. Reopen the chapter after changing these settings.
+
+Apple Vision reads the page on the device. No separate model download is needed. Tap outlined text, then tap a word in the recognized text. A dictionary is optional for copying text. The Japanese profile prioritizes Japanese when the device supports it. Stylized lettering and vertical columns can be harder to recognize.
+
+If an outline is missing, show the reader controls and tap **OCR**. Tap the center of a bubble for a close scan, or drag a rectangle around just the text. Tap **Cancel** to return to normal reading. The manual crop comes from the displayed page and is not added to the recognition cache.
+
+The reader controls show scan status. Open **Pages** in reader settings for chapter progress, pause and resume, or a matching Mokuro file. If you want to scan a chapter again, clear recognized text in Language learning settings before reopening it. Clearing the cache also removes Mokuro imports.

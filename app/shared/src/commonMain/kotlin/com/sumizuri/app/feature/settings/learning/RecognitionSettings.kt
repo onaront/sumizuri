@@ -6,6 +6,7 @@ import com.sumizuri.app.data.LocalAppContainer
 import com.sumizuri.app.data.learning.LearningSettings
 import com.sumizuri.app.data.translate.models.CanRunModels
 import com.sumizuri.app.data.translate.models.ModelState
+import com.sumizuri.app.feature.learning.nativeOcr
 import com.sumizuri.app.shared.resources.*
 import com.sumizuri.app.ui.kit.setting.SwitchSetting
 import com.sumizuri.app.ui.language.stringResource
@@ -40,6 +41,9 @@ internal fun RecognitionSettings(settings: LearningSettings, model: LearningView
                 )
             }
         }
+    }
+    if (nativeOcr != null) Text(stringResource(Res.string.learn_vision))
+    if (CanRunModels || nativeOcr != null) {
         SwitchSetting(Res.string.learn_scan_all, settings.profile.scanChapter, { on ->
             model.edit { it.copy(scanChapter = on) }
         }, Res.string.learn_scan_hint, enabled = !model.busy)

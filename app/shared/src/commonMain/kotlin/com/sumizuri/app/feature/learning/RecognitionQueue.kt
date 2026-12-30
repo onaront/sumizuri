@@ -1,9 +1,11 @@
 package com.sumizuri.app.feature.learning
 
 import androidx.compose.runtime.*
+import androidx.compose.ui.geometry.Rect
 import com.sumizuri.app.data.learning.*
 import com.sumizuri.app.feature.reader.translate.page.ChapterPages
 import com.sumizuri.app.feature.reader.translate.page.points.PagePixels
+import com.sumizuri.app.feature.reader.translate.page.points.PageSlices
 import com.sumizuri.app.feature.reader.translate.page.points.PixelRows
 import com.sumizuri.app.feature.reader.translate.page.read.PageSight
 import com.sumizuri.app.ui.kit.image.release
@@ -20,15 +22,49 @@ internal class RecognitionQueue(
     private val pages: ChapterPages,
     private val privateMode: Boolean,
     val cropped: Boolean,
+    val japanese: Boolean = true,
 ) {
     val total get() = pages.size
     val results = mutableStateMapOf<String, List<Bubble>>()
     var failures by mutableIntStateOf(0)
     var paused by mutableStateOf(false)
     var revision by mutableIntStateOf(0)
+    val errors = mutableStateMapOf<String, Boolean>()
+    var selecting by mutableStateOf(false)
+    var manualBusy by mutableStateOf(false)
+    var manualEmpty by mutableStateOf(false)
+    var manualFailed by mutableStateOf(false)
     private val lock = Mutex()
 
     private fun key(page: String) = recognitionKey(title, chapter, page)
+
+    fun pageAt(index: Int) = if (index in 0 until total) pages.keyOf(index) else null
+
+    suspend fun region(slices: PageSlices, rect: Rect): Bubble? {
+        if (manualBusy) return null
+        manualBusy = true
+        manualEmpty = false
+        manualFailed = false
+        try {
+            val matches = withContext(Dispatchers.Default) {
+                // Use the displayed pixels. The page cache owns these slices.
+                checkNotNull(nativeOcr).recognize(captureArea(rect, slices), japanese)
+            }
+            if (matches.isEmpty()) {
+                manualEmpty = true
+                return null
+            }
+            val text = matches.joinToString(if (japanese) "" else " ") { it.text }
+            return Bubble(rect.left, rect.top, rect.right, rect.bottom, text, rect.height > rect.width)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            manualFailed = true
+            return null
+        } finally {
+            manualBusy = false
+        }
+    }
 
     suspend fun import(body: String) = withContext(Dispatchers.Default) {
         val names = (0 until pages.size).map { requireNotNull(pages.keyOf(it)) }
@@ -37,6 +73,7 @@ internal class RecognitionQueue(
             if (!privateMode) store.cachePages(imported)
             results.putAll(names.associateWith { imported.getValue(key(it)) })
             failures = 0
+            errors.clear()
             revision++
         }
     }
@@ -45,6 +82,7 @@ internal class RecognitionQueue(
     suspend fun scan(whole: Boolean, open: (() -> PageSight)?, current: () -> Int) = withContext(Dispatchers.Default) {
         val attempted = mutableSetOf<Int>()
         failures = 0
+        errors.clear()
         var sight: PageSight? = null
         val context = coroutineContext
         try {
@@ -76,23 +114,28 @@ internal class RecognitionQueue(
                             results[page] = cached
                             return@withLock
                         }
-                        if (open == null) return@withLock
-                        val reader = sight ?: open().also { sight = it }
+                        val native = nativeOcr
+                        if (open == null && native == null) return@withLock
                         val slices = checkNotNull(pages.read(next))
                         val blocks = try {
-                            val pixels = PagePixels(slices.map(::PixelRows))
-                            reader.read(pixels) { context.ensureActive() }.mapNotNull { found ->
-                                val rect = found.lifted.box
-                                val w = pixels.width
-                                val h = pixels.height
-                                val l = (rect.left / w).coerceIn(0f, 1f)
-                                val t = (rect.top / h).coerceIn(0f, 1f)
-                                val r = (rect.right / w).coerceIn(0f, 1f)
-                                val b = (rect.bottom / h).coerceIn(0f, 1f)
-                                if (r <= l || b <= t || found.text.isBlank()) {
-                                    null
-                                } else {
-                                    Bubble(l, t, r, b, found.text, found.lifted.inColumns)
+                            if (native != null) {
+                                native.page(slices, japanese) { context.ensureActive() }
+                            } else {
+                                val reader = sight ?: checkNotNull(open).invoke().also { sight = it }
+                                val pixels = PagePixels(slices.map(::PixelRows))
+                                reader.read(pixels) { context.ensureActive() }.mapNotNull { found ->
+                                    val rect = found.lifted.box
+                                    val w = pixels.width
+                                    val h = pixels.height
+                                    val l = (rect.left / w).coerceIn(0f, 1f)
+                                    val t = (rect.top / h).coerceIn(0f, 1f)
+                                    val r = (rect.right / w).coerceIn(0f, 1f)
+                                    val b = (rect.bottom / h).coerceIn(0f, 1f)
+                                    if (r <= l || b <= t || found.text.isBlank()) {
+                                        null
+                                    } else {
+                                        Bubble(l, t, r, b, found.text, found.lifted.inColumns)
+                                    }
                                 }
                             }
                         } finally {
@@ -105,6 +148,7 @@ internal class RecognitionQueue(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
+                    errors[page] = true
                     failures++
                 }
             }
