@@ -61,10 +61,11 @@ internal fun rememberScan(state: ReaderState, page: Int, study: Study?, translat
     val at by rememberUpdatedState(page - start)
     val models = LocalAppContainer.current.pageModels
     val status by models.state.collectAsState()
-    LaunchedEffect(queue, queue.paused, queue.revision, status == ModelState.Ready) {
+    val only = if (study.profile.manualScan) queue.requested else null
+    LaunchedEffect(queue, queue.paused, queue.revision, status == ModelState.Ready, only) {
         if (!queue.paused) {
             val ready = CanRunModels && status == ModelState.Ready
-            queue.scan(study.profile.scanChapter, if (ready) ({ openPageReader(models.folder) }) else null) { at }
+            queue.scan(study.profile.scanChapter, if (ready) ({ openPageReader(models.folder) }) else null, only) { at }
         }
     }
     queue.pending?.let { VolumeDialog(queue, it.info, false, queue::dismissVolume) }
@@ -98,8 +99,10 @@ internal fun ScanControls() {
         }
     }
     Text(stringResource(Res.string.learn_scan_count, queue.results.size, queue.total, queue.failures))
-    TextButton({ queue.paused = !queue.paused }) {
-        Text(stringResource(if (queue.paused) Res.string.learn_resume_scan else Res.string.learn_pause_scan))
+    if (LocalStudy.current?.profile?.manualScan != true) {
+        TextButton({ queue.paused = !queue.paused }) {
+            Text(stringResource(if (queue.paused) Res.string.learn_resume_scan else Res.string.learn_pause_scan))
+        }
     }
     if (queue.cropped) {
         Text(stringResource(Res.string.mokuro_crop))

@@ -12,6 +12,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
@@ -46,7 +49,7 @@ internal fun StudyImage(
 ) {
     val study = LocalStudy.current
     val queue = LocalScan.current
-    val blocks = queue?.results?.get(page).orEmpty()
+    val blocks = if (queue?.overlay == true) queue.results[page].orEmpty() else emptyList()
     if (study == null || queue == null || (blocks.isEmpty() && !queue.selecting && !queue.provider.manual)) {
         SlicedImage(slices, modifier, fit, bias, visible, pageWordsPainter(page))
         return
@@ -56,6 +59,9 @@ internal fun StudyImage(
     val height = slices.sumOf { it.height }
     val scope = rememberCoroutineScope()
     var area by remember(page, queue.selecting) { mutableStateOf<Rect?>(null) }
+    val window = LocalWindowInfo.current
+    val layout = remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val overlays = remember(blocks) { blocks.associateWith(::WordOverlay) }
     val input = if (queue.selecting) {
         modifier.selectRegion(page, width, height, bias, { area = it }) { rect ->
             queue.selecting = false
@@ -65,18 +71,45 @@ internal fun StudyImage(
     } else if (blocks.isEmpty()) {
         modifier
     } else {
-        modifier.pointerInput(blocks, bias, study, width, height) {
+        modifier.onGloballyPositioned { layout.value = it }.pointerInput(page, blocks, bias, study, width, height) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 val picture = pictureIn(size.toSize(), width, height, bias)
                 val bubble = blocks
                     .filter { it.bounds(picture).contains(down.position) }
-                    .minByOrNull { (it.right - it.left) * (it.bottom - it.top) } ?: return@awaitEachGesture
-                val up = waitForUpOrCancellation() ?: return@awaitEachGesture
-                if ((up.position - down.position).getDistance() <= viewConfiguration.touchSlop) {
+                    .minByOrNull { (it.right - it.left) * (it.bottom - it.top) }
+                if (bubble == null) {
+                    if (study.mark != null) study.clearLookup()
+                    return@awaitEachGesture
+                }
+                down.consume()
+                val released = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                    val up = waitForUpOrCancellation() ?: return@withTimeoutOrNull false
+                    if ((up.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                        return@withTimeoutOrNull false
+                    }
                     up.consume()
+                    true
+                }
+                if (released == false) return@awaitEachGesture
+                val at = overlays.getValue(bubble).letter(bubble.bounds(picture), down.position)
+                if (released == null || at == null) {
+                    study.clearLookup()
                     study.pause()
                     selected = bubble
+                } else {
+                    val y = layout.value
+                        ?.takeIf { it.isAttached }
+                        ?.localToWindow(down.position)
+                        ?.y
+                    val above = if (y !=
+                        null
+                    ) {
+                        y > window.containerSize.height / 2f
+                    } else {
+                        down.position.y > size.height / 2f
+                    }
+                    study.tap(page, bubble, at, above)
                 }
             }
         }
@@ -88,6 +121,7 @@ internal fun StudyImage(
             emptySet()
         }
     }
+    val mark = study.mark?.takeIf { it.page == page }
     SlicedImage(slices, input, fit, bias, visible) { picture ->
         area?.let { region ->
             val box = region.inPicture(picture)
@@ -97,10 +131,33 @@ internal fun StudyImage(
         for (block in blocks) {
             val box = block.bounds(picture)
             if (block in highlighted) drawRect(Color(0x55F2AC00), box.topLeft, box.size)
-            drawRect(Color(0xAA008497), box.topLeft, box.size, style = Stroke(1.5.dp.toPx()))
+            if (study.profile.showOutlines) {
+                drawRect(Color(0xAA008497), box.topLeft, box.size, style = Stroke(1.5.dp.toPx()))
+            }
+            if (mark != null && mark.block == block) {
+                for (cell in overlays.getValue(block).boxes(box, mark.start, mark.end)) {
+                    drawRect(Color(0x8838C6D1), cell.topLeft, cell.size)
+                }
+            }
         }
     }
-    selected?.let { block -> BubbleDialog(block, slices, study) { selected = null } }
+    selected?.let { block ->
+        BubbleDialog(
+            block,
+            slices,
+            study,
+            if (queue.provider.manual) {
+                (
+                    {
+                        selected = null
+                        queue.selecting = true
+                    }
+                    )
+            } else {
+                null
+            },
+        ) { selected = null }
+    }
 }
 
 internal fun TextLayoutResult.letterAt(point: Offset): Int? {
@@ -110,7 +167,13 @@ internal fun TextLayoutResult.letterAt(point: Offset): Int? {
 }
 
 @Composable
-private fun BubbleDialog(block: Bubble, slices: List<ImageBitmap>, study: Study, dismiss: () -> Unit) {
+private fun BubbleDialog(
+    block: Bubble,
+    slices: List<ImageBitmap>,
+    study: Study,
+    scan: (() -> Unit)?,
+    dismiss: () -> Unit,
+) {
     val copy = rememberCopyText()
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     AlertDialog(
@@ -121,13 +184,19 @@ private fun BubbleDialog(block: Bubble, slices: List<ImageBitmap>, study: Study,
                 Text(
                     study.marked(block.text),
                     Modifier.pointerInput(block) {
-                        detectTapGestures { point -> layout?.letterAt(point)?.let { study.pick(block.text, it) } }
+                        detectTapGestures { point ->
+                            layout
+                                ?.letterAt(
+                                    point,
+                                )?.let { if (study.pick(block.text, it)) dismiss() }
+                        }
                     },
                     style = MaterialTheme.typography.headlineSmall,
                     onTextLayout = { layout = it },
                 )
                 TextButton({ copy(block.text) }) { Text(stringResource(Res.string.learn_copy_bubble)) }
                 Capture(block, slices)
+                if (scan != null) TextButton(scan) { Text(stringResource(Res.string.ocr_area)) }
             }
         },
         confirmButton = { TextButton(dismiss) { Text(stringResource(Res.string.close)) } },

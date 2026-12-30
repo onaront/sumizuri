@@ -35,9 +35,10 @@ internal fun LookupPopup(
     back: (() -> Unit)?,
     sentence: String = "",
     save: ((Word) -> Unit)? = null,
+    above: Boolean? = null,
     search: (String, Boolean) -> Unit,
 ) {
-    val alignment = when (profile.placement) {
+    val alignment = when (if (above == null) profile.placement else if (above) Placement.Top else Placement.Bottom) {
         Placement.Top -> Alignment.TopCenter
         Placement.Bottom -> Alignment.BottomCenter
         Placement.Center -> Alignment.Center
@@ -50,12 +51,12 @@ internal fun LookupPopup(
     }
     val copy = rememberCopyText()
     var playing by remember(query) { mutableStateOf<Int?>(null) }
-    Dialog(back ?: dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    LookupHost(above != null, back ?: dismiss) {
         MaterialTheme(colorScheme = colors) {
             Box(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp), contentAlignment = alignment) {
-                Box(Modifier.matchParentSize().clickable(interactionSource = null, indication = null, onClick = dismiss))
+                if (above == null) Box(Modifier.matchParentSize().clickable(interactionSource = null, indication = null, onClick = dismiss))
                 Surface(
-                    modifier = Modifier.widthIn(max = profile.width.dp).fillMaxWidth().fillMaxHeight(0.76f),
+                    modifier = Modifier.widthIn(max = profile.width.dp).fillMaxWidth().fillMaxHeight(if (above == null) 0.76f else 0.43f),
                     shape = RoundedCornerShape(20.dp),
                     shadowElevation = if (profile.appearance == Appearance.Ink) 0.dp else 6.dp,
                 ) {
@@ -142,5 +143,14 @@ private fun Metadata(word: Word, profile: LearningProfile) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LookupHost(inReader: Boolean, close: () -> Unit, content: @Composable () -> Unit) {
+    if (inReader) {
+        content()
+    } else {
+        Dialog(close, properties = DialogProperties(usePlatformDefaultWidth = false), content = content)
     }
 }

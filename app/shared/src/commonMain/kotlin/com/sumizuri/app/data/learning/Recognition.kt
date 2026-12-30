@@ -15,6 +15,7 @@ internal data class Bubble(
     val bottom: Float,
     val text: String,
     val vertical: Boolean,
+    val lineLengths: List<Int> = emptyList(),
 ) {
     init {
         require(left in 0f..1f && right in 0f..1f && left < right)
@@ -86,6 +87,7 @@ internal fun parseMokuro(body: String): List<List<Bubble>> {
                 b.toFloat() / page.img_height,
                 text,
                 block.vertical,
+                block.lines.map { it.length },
             )
         }
     }

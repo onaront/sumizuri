@@ -38,6 +38,27 @@ internal class Study(
     private var job: Job? = null
     private var failed by mutableStateOf(false)
 
+    var mark by mutableStateOf<WordMark?>(null)
+        private set
+
+    fun clearLookup() {
+        job?.cancel()
+        stack = emptyList()
+        mark = null
+    }
+
+    fun tap(page: String, block: Bubble, at: Int, above: Boolean) {
+        val old = mark
+        if (old != null && old.page == page && old.block == block && at in old.start until old.end) {
+            clearLookup()
+            return
+        }
+        val start = wordStart(block.text, at)
+        clearLookup()
+        mark = WordMark(page, block, start, start + 1, above)
+        if (!pick(block.text, at)) clearLookup()
+    }
+
     fun pick(text: String, index: Int): Boolean {
         if (index !in text.indices || !text[index].isLetter()) return false
         val cjk = WordPick.isCjk(text[index])
@@ -68,6 +89,7 @@ internal class Study(
         job?.cancel()
         job = run {
             val result = store.search(input, prefix, title, kind)
+            if (stack.isEmpty()) mark = mark?.let { it.copy(end = it.start + result.first.length) }
             stack = stack.takeLast(15) + result
         }
     }
@@ -134,10 +156,7 @@ internal class Study(
         }
         val (query, words) = stack.lastOrNull() ?: return
         LookupPopup(
-            words, profile, query, store::image, {
-                job?.cancel()
-                stack = emptyList()
-            },
+            words, profile, query, store::image, ::clearLookup,
             if (stack.size > 1) {
                 (
                     {
@@ -148,7 +167,7 @@ internal class Study(
             } else {
                 null
             },
-            sentence, ::save, ::search,
+            sentence, ::save, mark?.above, ::search,
         )
     }
 }
@@ -166,7 +185,7 @@ internal fun rememberStudy(state: ReaderState, pause: () -> Unit): Study? {
                 study = Study(store, scope, state.titleId, state.kind.code, state.titleName, settings.profile, pause)
             }
         }
-        study?.Dialogs()
+        if (state.kind != Kind.Manga) study?.Dialogs()
         study
     }
 }

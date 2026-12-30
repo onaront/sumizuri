@@ -41,7 +41,7 @@ Enable **Hold words in novels for dictionary lookup**. Hold the first character 
 
 1. Enable **Tap recognized bubbles in manga** and install a dictionary.
 2. Open a chapter. In reader settings under **Pages**, you can pause or resume scanning, see page and failure counts, or import Mokuro text.
-3. Tap an outlined region, then tap a word to look it up. Use **Copy bubble** to copy all the text or **Save bubble image** to export a JPEG of the recognized area. **Save word** stores a text entry. Saved spellings tint matching regions when highlighting is on.
+3. Tap a word directly on the manga to highlight it and see definitions on the opposite side of the screen. Tap the highlighted word again to close the popup. Hold recognized text for bubble actions. Use **Copy bubble** to copy all the text or **Save bubble image** to export a JPEG of the recognized area. **Save word** stores a text entry. Saved spellings tint matching regions when highlighting is on.
 
 The overlay pauses while page translation is active. Incognito mode skips the recognition cache. Explicitly saved words and exported files persist. Generated OCR uses the chapter and page address, so sources that refresh addresses may need a new scan.
 
@@ -51,9 +51,11 @@ For EPUBs that supply ruby markup, learning mode shows the base spelling without
 
 In **Settings → Language learning**, enable learning and **Tap recognized bubbles in manga**. Install a dictionary for word lookup. Reopen the chapter after changing these settings.
 
-Apple Vision reads the page on the device. No separate model download is needed. Tap outlined text, then tap a word in the recognized text. A dictionary is optional for copying text. The Japanese profile prioritizes Japanese when the device supports it. Stylized lettering and vertical columns can be harder to recognize.
+Apple Vision reads the page on the device. No separate model download is needed. Tap the manga text once for lookup. Character positions are estimated from the recognized lines, so hold the text and choose the word from the transcription if needed. A dictionary is optional for copying text. The Japanese profile prioritizes Japanese when the device supports it. Stylized lettering and vertical columns can be harder to recognize.
 
-If an outline is missing, show the reader controls and tap **OCR**. Tap the center of a bubble for a close scan, or drag a rectangle around just the text. Tap **Cancel** to return to normal reading. The manual crop comes from the displayed page and is not added to the recognition cache.
+Text outlines start hidden. Enable **Show text outlines** in Language learning to see recognition boundaries. **Hide OCR** hides the overlay and pauses automatic scanning. **OCR** restores it. With **Scan pages manually** enabled, **OCR** scans only the current page. Saved Mokuro text still loads automatically.
+
+If recognition misses a line, show the reader controls and tap **Scan area**. Tap the center of a bubble for a close scan, or drag a rectangle around just the text. Tap **Cancel** to return to normal reading. The manual crop comes from the displayed page and is not added to the recognition cache.
 
 The reader controls show scan status. Open **Pages** in reader settings for chapter progress, pause and resume, or a matching Mokuro file. If you want to scan a chapter again, clear the generated OCR cache in Language learning settings before reopening it.
 

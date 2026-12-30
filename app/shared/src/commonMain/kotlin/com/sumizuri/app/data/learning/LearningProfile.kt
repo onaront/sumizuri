@@ -35,6 +35,8 @@ data class LearningProfile(
     val fontSize: Int = 16,
     val saved: List<SavedWord> = emptyList(),
     val highlight: Boolean = true,
+    val showOutlines: Boolean = false,
+    val manualScan: Boolean = false,
     val scanChapter: Boolean = false,
     val ocr: OcrConfig = OcrConfig(),
     val mokuroServer: String = "",

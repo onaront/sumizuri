@@ -19,6 +19,9 @@ import com.sumizuri.app.ui.text.byteSizeText
 internal fun RecognitionSettings(settings: LearningSettings, model: LearningViewModel) {
     Text(stringResource(Res.string.learn_ocr), style = MaterialTheme.typography.titleMedium)
     OcrSelection(settings.profile, model)
+    SwitchSetting(Res.string.ocr_outlines, settings.profile.showOutlines, { on ->
+        model.edit { it.copy(showOutlines = on) }
+    }, enabled = !model.busy)
     MokuroServer(settings, model)
     val engine = settings.profile.ocr.engine
     if (CanRunModels && engine != OcrEngine.Mokuro && engine != OcrEngine.Lens) {
@@ -50,9 +53,14 @@ internal fun RecognitionSettings(settings: LearningSettings, model: LearningView
     }
     if (nativeOcr != null && engine == OcrEngine.Local) Text(stringResource(Res.string.learn_vision))
     if (engine != OcrEngine.Mokuro) {
-        SwitchSetting(Res.string.learn_scan_all, settings.profile.scanChapter, { on ->
-            model.edit { it.copy(scanChapter = on) }
-        }, Res.string.learn_scan_hint, enabled = !model.busy)
+        SwitchSetting(Res.string.ocr_manual, settings.profile.manualScan, { on ->
+            model.edit { it.copy(manualScan = on) }
+        }, Res.string.ocr_manual_hint, enabled = !model.busy)
+        if (!settings.profile.manualScan) {
+            SwitchSetting(Res.string.learn_scan_all, settings.profile.scanChapter, { on ->
+                model.edit { it.copy(scanChapter = on) }
+            }, Res.string.learn_scan_hint, enabled = !model.busy)
+        }
     }
     TextButton(model::clearRecognition, enabled = !model.busy) { Text(stringResource(Res.string.learn_clear_ocr)) }
 }

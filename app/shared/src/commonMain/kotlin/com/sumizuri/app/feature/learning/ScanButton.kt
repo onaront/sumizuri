@@ -18,16 +18,15 @@ import com.sumizuri.app.ui.language.stringResource
 
 @Composable
 internal fun BoxScope.ScanButton(visible: Boolean, index: Int, hideControls: () -> Unit) {
+    val study = LocalStudy.current ?: return
     val queue = LocalScan.current ?: return
-    if (!queue.provider.manual) return
     val page = queue.pageAt(index) ?: return
-    LaunchedEffect(page) {
+    LaunchedEffect(queue, page) {
         queue.selecting = false
         queue.manualFailed = false
         queue.manualEmpty = false
+        study.clearLookup()
     }
-    val study = LocalStudy.current
-    val blocks = queue.results[page]
     LaunchedEffect(queue.manualFailed, queue.manualEmpty) {
         if (queue.manualFailed || queue.manualEmpty) {
             kotlinx.coroutines.delay(5000)
@@ -35,45 +34,73 @@ internal fun BoxScope.ScanButton(visible: Boolean, index: Int, hideControls: () 
             queue.manualEmpty = false
         }
     }
-    val label = when {
-        queue.selecting -> Res.string.learn_region
-        queue.manualBusy -> Res.string.learn_scanning
-        queue.manualFailed -> Res.string.learn_scan_failed
-        queue.manualEmpty -> Res.string.learn_scan_empty
-        !visible -> return
-        queue.errors[page] == true -> Res.string.learn_scan_failed
-        blocks != null && blocks.isEmpty() -> Res.string.learn_scan_empty
-        blocks != null -> Res.string.learn_scan_region
-        queue.paused -> Res.string.learn_scan_paused
-        else -> Res.string.learn_scanning
-    }
-    val anchor = if (visible) Alignment.CenterEnd else Alignment.TopCenter
-    Surface(
-        Modifier
-            .align(anchor)
-            .safeDrawingPadding()
-            .padding(8.dp)
-            .widthIn(max = 180.dp),
-        shape = MaterialTheme.shapes.medium,
-        tonalElevation = 6.dp,
-    ) {
-        Column(Modifier.padding(8.dp)) {
-            Text(stringResource(label), style = MaterialTheme.typography.labelMedium)
-            if (!queue.manualBusy) {
-                TextButton({
-                    queue.manualFailed = false
-                    queue.manualEmpty = false
-                    queue.selecting = !queue.selecting
-                    if (queue.selecting) {
-                        hideControls()
-                        study?.pause()
+    if (visible || queue.selecting || queue.manualBusy || queue.manualFailed || queue.manualEmpty) {
+        Surface(
+            Modifier
+                .align(if (visible) Alignment.CenterEnd else Alignment.TopCenter)
+                .safeDrawingPadding()
+                .padding(8.dp)
+                .widthIn(max = 160.dp),
+            shape = MaterialTheme.shapes.medium,
+            tonalElevation = 6.dp,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val message = when {
+                    queue.manualBusy -> Res.string.learn_scanning
+                    queue.manualFailed || queue.errors[page] == true -> Res.string.learn_scan_failed
+                    queue.manualEmpty || queue.results[page]?.isEmpty() == true -> Res.string.learn_scan_empty
+                    else -> null
+                }
+                if (message !=
+                    null
+                ) {
+                    Text(
+                        stringResource(message),
+                        Modifier.padding(8.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+                if (queue.selecting) {
+                    TextButton({ queue.selecting = false }) { Text(stringResource(Res.string.cancel)) }
+                } else if (visible && !queue.manualBusy) {
+                    val manual = study.profile.manualScan && queue.mapped == null &&
+                        queue.provider.config.engine != com.sumizuri.app.data.learning.OcrEngine.Mokuro
+                    TextButton({
+                        study.clearLookup()
+                        if (manual) {
+                            queue.overlay = true
+                            queue.requested = index
+                            queue.revision++
+                        } else {
+                            queue.overlay = !queue.overlay
+                            queue.paused = !queue.overlay
+                        }
+                    }) {
+                        Text(
+                            stringResource(
+                                if (!manual &&
+                                    queue.overlay
+                                ) {
+                                    Res.string.ocr_hide
+                                } else {
+                                    Res.string.learn_ocr_button
+                                },
+                            ),
+                        )
                     }
-                }) {
-                    Text(stringResource(if (queue.selecting) Res.string.cancel else Res.string.learn_ocr_button))
+                    if (queue.provider.manual) {
+                        TextButton({
+                            study.clearLookup()
+                            queue.selecting = true
+                            hideControls()
+                            study.pause()
+                        }) { Text(stringResource(Res.string.ocr_area)) }
+                    }
                 }
             }
         }
     }
+    study.Dialogs()
 }
 
 internal fun Rect.inPicture(image: Rect) = Rect(
