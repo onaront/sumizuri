@@ -30,7 +30,7 @@ internal class Study(
     private val kind: Int,
     private val source: String,
     initial: LearningProfile,
-    private val pause: () -> Unit,
+    val pause: () -> Unit,
 ) {
     var profile by mutableStateOf(initial)
     private var sentence = ""
@@ -41,7 +41,12 @@ internal class Study(
     fun pick(text: String, index: Int): Boolean {
         if (index !in text.indices || !text[index].isLetter()) return false
         val cjk = WordPick.isCjk(text[index])
-        val word = if (cjk) text.substring(index, minOf(index + 32, text.length)).takeWhile(WordPick::isCjk) else WordPick.at(text, index) ?: return false
+        val word = if (cjk) {
+            text.substring(index, minOf(index + 32, text.length)).takeWhile(WordPick::isCjk)
+        } else {
+            WordPick.at(text, index)
+                ?: return false
+        }
         sentence = sentenceAt(text, index)
         pause()
         stack = emptyList()
@@ -70,12 +75,20 @@ internal class Study(
     private fun save(word: Word) {
         val entry = SavedWord(word.term, word.reading, sentence, source, word.definition.take(4096))
         run {
-            val settings = store.change { base ->
-                base.copy(profiles = base.profiles.map { p ->
-                    if (p.name != profile.name || p.saved.any { it.term == entry.term && it.reading == entry.reading }) p
-                    else p.copy(saved = listOf(entry) + p.saved)
-                })
-            }.settings
+            val settings = store
+                .change { base ->
+                    base.copy(
+                        profiles = base.profiles.map { p ->
+                            if (p.name != profile.name ||
+                                p.saved.any { it.term == entry.term && it.reading == entry.reading }
+                            ) {
+                                p
+                            } else {
+                                p.copy(saved = listOf(entry) + p.saved)
+                            }
+                        },
+                    )
+                }.settings
             profile = settings.forTitle(title, kind).profile
         }
     }
@@ -84,12 +97,21 @@ internal class Study(
     fun marked(text: String) = remember(text, profile.saved, profile.highlight) {
         buildAnnotatedString {
             append(text)
-            if (profile.highlight) for (word in profile.saved) {
-                if (word.term.isEmpty()) continue
-                var at = text.indexOf(word.term)
-                while (at >= 0) {
-                    addStyle(SpanStyle(background = androidx.compose.ui.graphics.Color(0x55F2AC00)), at, at + word.term.length)
-                    at = text.indexOf(word.term, at + word.term.length)
+            if (profile.highlight) {
+                for (word in profile.saved) {
+                    if (word.term.isEmpty()) continue
+                    var at = text.indexOf(word.term)
+                    while (at >= 0) {
+                        addStyle(
+                            SpanStyle(
+                                background = androidx.compose.ui.graphics
+                                    .Color(0x55F2AC00),
+                            ),
+                            at,
+                            at + word.term.length,
+                        )
+                        at = text.indexOf(word.term, at + word.term.length)
+                    }
                 }
             }
         }
@@ -97,19 +119,43 @@ internal class Study(
 
     @Composable
     fun Dialogs() {
-        if (failed) androidx.compose.material3.AlertDialog(
-            { failed = false }, confirmButton = { androidx.compose.material3.TextButton({ failed = false }) { androidx.compose.material3.Text(stringResource(Res.string.close)) } },
-            text = { androidx.compose.material3.Text(stringResource(Res.string.learn_reader_error)) },
-        )
+        if (failed) {
+            androidx.compose.material3.AlertDialog(
+                {
+                    failed = false
+                },
+                confirmButton = {
+                    androidx.compose.material3.TextButton({
+                        failed = false
+                    }) { androidx.compose.material3.Text(stringResource(Res.string.close)) }
+                },
+                text = { androidx.compose.material3.Text(stringResource(Res.string.learn_reader_error)) },
+            )
+        }
         val (query, words) = stack.lastOrNull() ?: return
-        LookupPopup(words, profile, query, store::image, { job?.cancel(); stack = emptyList() },
-            if (stack.size > 1) ({ job?.cancel(); stack = stack.dropLast(1) }) else null, sentence, ::save, ::search)
+        LookupPopup(
+            words, profile, query, store::image, {
+                job?.cancel()
+                stack = emptyList()
+            },
+            if (stack.size > 1) {
+                (
+                    {
+                        job?.cancel()
+                        stack = stack.dropLast(1)
+                    }
+                    )
+            } else {
+                null
+            },
+            sentence, ::save, ::search,
+        )
     }
 }
 
 @Composable
 internal fun rememberStudy(state: ReaderState, pause: () -> Unit): Study? {
-    if (state.kind != Kind.Novel) return null
+    if (state.kind != Kind.Novel && state.kind != Kind.Manga) return null
     val store = LocalAppContainer.current.learning
     return key(store, state.titleId, state.chapterId, state.kind) {
         val scope = rememberCoroutineScope()
@@ -122,5 +168,19 @@ internal fun rememberStudy(state: ReaderState, pause: () -> Unit): Study? {
         }
         study?.Dialogs()
         study
+    }
+}
+
+@Composable
+internal fun readingText(state: ReaderState, study: Study?): ReaderState {
+    if (study == null || state.kind != Kind.Novel) return state
+    return remember(state) {
+        if (state.pages.none { it.baseText != null }) {
+            state
+        } else {
+            state.copy(
+                pages = state.pages.map { page -> page.baseText?.let { page.copy(text = it) } ?: page },
+            )
+        }
     }
 }

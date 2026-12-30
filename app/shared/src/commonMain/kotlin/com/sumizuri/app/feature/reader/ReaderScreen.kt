@@ -41,6 +41,8 @@ import com.sumizuri.app.feature.reader.controls.rememberBedtime
 import com.sumizuri.app.feature.reader.lookup.DictionaryClient
 import com.sumizuri.app.feature.reader.lookup.LocalWordLookup
 import com.sumizuri.app.feature.learning.LocalStudy
+import com.sumizuri.app.feature.learning.LocalScan
+import com.sumizuri.app.feature.learning.rememberScan
 import com.sumizuri.app.feature.learning.rememberStudy
 import com.sumizuri.app.feature.reader.lookup.LookupResult
 import com.sumizuri.app.feature.reader.lookup.WordLookupPanel
@@ -240,9 +242,12 @@ private fun Reader(state: ReaderState, actions: ReaderActions, translator: Reade
         remember(settings.grayscale, settings.invertColors, settings.sepia, settings.contrast) {
             pageFilterOf(settings.grayscale, settings.invertColors, settings.sepia, settings.contrast)
         }
+    val study = rememberStudy(state) { auto = false }
+    val reading = com.sumizuri.app.feature.learning.readingText(state, study)
     CompositionLocalProvider(
         LocalWordLookup provides lookup,
-        LocalStudy provides rememberStudy(state) { auto = false },
+        LocalStudy provides study,
+        LocalScan provides rememberScan(state, page, study, pageTranslator?.active == true),
         LocalPageFilter provides pageFilter,
         LocalPageWords provides pageWords,
     ) {
@@ -318,12 +323,12 @@ private fun Reader(state: ReaderState, actions: ReaderActions, translator: Reade
                             Box(Modifier.fillMaxSize().pinchZoom(zoom)) {
                                 when {
                                     state.mode == ReaderMode.Continuous -> ContinuousReader(
-                                        state,
+                                        reading,
                                         view,
                                         actions.onOpenChapter,
                                     )
 
-                                    state.isText -> NovelPagedReader(state, view, actions.onOpenChapter)
+                                    state.isText -> NovelPagedReader(reading, view, actions.onOpenChapter)
 
                                     else -> PagedReader(state, view, actions.onOpenChapter)
                                 }

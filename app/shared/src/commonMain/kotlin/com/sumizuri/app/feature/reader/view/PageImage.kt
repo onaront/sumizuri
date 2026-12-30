@@ -26,7 +26,6 @@ import coil3.request.CachePolicy
 import coil3.request.SuccessResult
 import com.sumizuri.app.data.text.nowMillis
 import com.sumizuri.app.feature.reader.PageLoad
-import com.sumizuri.app.feature.reader.translate.page.draw.pageWordsPainter
 import com.sumizuri.app.feature.reader.translate.page.points.color
 import com.sumizuri.app.shared.resources.Res
 import com.sumizuri.app.shared.resources.reader_page_failed
@@ -36,7 +35,6 @@ import com.sumizuri.app.ui.kit.cover.focus.cpuReadable
 import com.sumizuri.app.ui.kit.image.ImageFit
 import com.sumizuri.app.ui.kit.image.PageCache
 import com.sumizuri.app.ui.kit.image.PageImages
-import com.sumizuri.app.ui.kit.image.SlicedImage
 import com.sumizuri.app.ui.kit.image.buildImageRequest
 import com.sumizuri.app.ui.kit.image.cropBorders
 import com.sumizuri.app.ui.kit.image.forgetFailedPicture
@@ -104,7 +102,7 @@ fun PageImage(
         }
 
         is PageLoad.Ready -> {
-            SlicedImage(state.slices, modifier, fit, bias, visibleRangePx, pageWordsPainter(panelKey(url, crop)))
+            com.sumizuri.app.feature.learning.StudyImage(panelKey(url, crop), state.slices, modifier, fit, bias, visibleRangePx)
             LaunchedEffect(
                 state,
             ) { onShape?.invoke(state.slices.sumOf { it.height }.toFloat() / state.slices.first().width) }

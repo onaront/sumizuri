@@ -69,7 +69,7 @@ private fun readBook(fs: FileSystem, file: Path): List<SourcePage> {
         }
 
         start.startsWith("PK") -> Epub(file.toString()).let { book ->
-            book.documents.mapIndexed { index, document -> SourcePage(index, text = book.words(document)) }
+            book.documents.mapIndexed { index, document -> book.page(index, document) }
         }
 
         else -> emptyList()

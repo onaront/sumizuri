@@ -19,11 +19,25 @@ internal fun RecognitionSettings(settings: LearningSettings, model: LearningView
         val state by models.state.collectAsState()
         when (val current = state) {
             ModelState.Ready -> Text(stringResource(Res.string.learn_ocr_ready))
+
             is ModelState.Fetching -> TextButton({ models.stop() }) {
                 Text(stringResource(Res.string.cancel) + " · " + byteSizeText(current.done))
             }
+
             else -> TextButton({ models.fetch() }) {
-                Text(stringResource(if (current == ModelState.Failed) Res.string.learn_retry_ocr else Res.string.learn_get_ocr) + " · " + byteSizeText(models.left))
+                Text(
+                    stringResource(
+                        if (current ==
+                            ModelState.Failed
+                        ) {
+                            Res.string.learn_retry_ocr
+                        } else {
+                            Res.string.learn_get_ocr
+                        },
+                    ) +
+                        " · " +
+                        byteSizeText(models.left),
+                )
             }
         }
         SwitchSetting(Res.string.learn_scan_all, settings.profile.scanChapter, { on ->

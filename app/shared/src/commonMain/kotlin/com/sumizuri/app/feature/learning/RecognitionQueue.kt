@@ -19,7 +19,9 @@ internal class RecognitionQueue(
     private val chapter: Long,
     private val pages: ChapterPages,
     private val privateMode: Boolean,
+    val cropped: Boolean,
 ) {
+    val total get() = pages.size
     val results = mutableStateMapOf<String, List<Bubble>>()
     var failures by mutableIntStateOf(0)
     var paused by mutableStateOf(false)
@@ -50,8 +52,14 @@ internal class RecognitionQueue(
                 val at = current()
                 val radius = if (whole) pages.size else 1
                 val next = (maxOf(0, at - radius)..minOf(pages.size - 1, at + radius))
-                    .filter { it !in attempted }.minByOrNull { kotlin.math.abs(it - at) }
+                    .filter { it !in attempted }
+                    .minByOrNull { kotlin.math.abs(it - at) }
                 if (next == null) {
+                    if (sight != null &&
+                        withTimeoutOrNull(15_000L) { snapshotFlow(current).first { it != at } } != null
+                    ) {
+                        continue
+                    }
                     sight?.close()
                     sight = null
                     snapshotFlow(current).first { it != at }
@@ -81,8 +89,11 @@ internal class RecognitionQueue(
                                 val t = (rect.top / h).coerceIn(0f, 1f)
                                 val r = (rect.right / w).coerceIn(0f, 1f)
                                 val b = (rect.bottom / h).coerceIn(0f, 1f)
-                                if (r <= l || b <= t || found.text.isBlank()) null
-                                else Bubble(l, t, r, b, found.text, found.lifted.inColumns)
+                                if (r <= l || b <= t || found.text.isBlank()) {
+                                    null
+                                } else {
+                                    Bubble(l, t, r, b, found.text, found.lifted.inColumns)
+                                }
                             }
                         } finally {
                             slices.release()

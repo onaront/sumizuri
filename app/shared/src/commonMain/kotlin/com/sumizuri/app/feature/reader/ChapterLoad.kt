@@ -92,7 +92,7 @@ private fun readerPagesOf(pages: List<SourcePage>): List<ReaderPage> {
         .sortedBy {
             it.index
         }.filter { it.imageUrl != null || !it.text.isNullOrBlank() }
-        .map { ReaderPage(it.imageUrl, it.text, it.descramble) }
+        .map { ReaderPage(it.imageUrl, it.text, it.descramble, it.baseText) }
     return if (kept.firstOrNull()?.imageUrl == null) paragraphsOf(kept) else kept
 }
 

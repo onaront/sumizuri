@@ -66,7 +66,7 @@ fun SlicedImage(
 }
 
 // Where a picture sits in the room it is drawn in, as large as fits whole.
-private fun pictureIn(room: Size, width: Int, height: Int, bias: Float): Rect {
+internal fun pictureIn(room: Size, width: Int, height: Int, bias: Float): Rect {
     val scale = min(room.width / width, room.height / height)
     return Rect(Offset((room.width - width * scale) * bias, (room.height - height * scale) / 2f), Size(width * scale, height * scale))
 }

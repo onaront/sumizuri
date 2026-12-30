@@ -227,6 +227,10 @@ private fun ReaderSettings(settings: LearningSettings, model: LearningViewModel)
     val copy = com.sumizuri.app.ui.kit.input.rememberCopyText()
     var count by remember(settings.active) { mutableIntStateOf(5) }
     Column {
+        val manga = com.sumizuri.app.data.model.Kind.Manga.code
+        SwitchSetting(Res.string.learn_manga, manga in settings.media, { on ->
+            model.change { it.copy(media = if (on) it.media + manga else it.media - manga) }
+        }, enabled = !model.busy)
         val novel = com.sumizuri.app.data.model.Kind.Novel.code
         SwitchSetting(Res.string.learn_novels, novel in settings.media, { on ->
             model.change { it.copy(media = if (on) it.media + novel else it.media - novel) }

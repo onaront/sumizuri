@@ -26,6 +26,7 @@ data class SourcePage(
     val imageUrl: String? = null,
     val text: String? = null,
     val descramble: Descramble? = null,
+    val baseText: String? = null,
 )
 
 // A PDF or an EPUB a chapter points at, with the headers its address wants.

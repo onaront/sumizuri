@@ -36,3 +36,13 @@ Enable **Hold words in novels for dictionary lookup**. Hold the first character 
 ## Recognition in 0.6.3
 
 **Manga text recognition** uses the same optional model pack as page translation. The learning reader runs recognition locally. Scanning the whole chapter can load pages over the network. The cache holds up to 1,000 pages per app profile, including imported pages. **Clear recognized text and Mokuro imports** leaves the models and your saved vocabulary in place.
+
+## Manga in 0.6.4
+
+1. Enable **Tap recognized bubbles in manga** and install a dictionary. Download the shared page models or bring a matching Mokuro file.
+2. Open a chapter. In the reader settings under **Pages**, you can pause or resume scanning, see the page and failure counts, or import a single Mokuro file up to 16 MiB. For imports, turn off border cropping and check that the pages are in exactly the same order. Import replaces recognition for that chapter. Page count is checked automatically.
+3. Tap an outlined region, then tap a word to look it up. Use **Copy bubble** to copy all the text or **Save bubble image** to export a JPEG of the recognized area. **Save word** stores a text entry. Saved spellings tint matching regions when highlighting is on.
+
+The overlay pauses while page translation is active. Incognito mode skips the recognition cache. Explicitly saved words and exported files persist. The cache uses the chapter and page address, so sources that refresh addresses may need a new scan or import.
+
+For EPUBs that supply ruby markup, learning mode shows the base spelling without inline reading annotations. Regular reading retains the original text. When a source supplies only flattened text, the app cannot separate readings from the base spelling.

@@ -111,6 +111,7 @@ fun ReaderSettingsPanel(
             lastPart = it
         }
         Column(Modifier.weight(1f, fill = false).panelScroll(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (part == SheetPart.Layout) com.sumizuri.app.feature.learning.ScanControls()
         if (settings.override && part == SheetPart.Layout) {
             Text(
                 stringResource(Res.string.reader_only_title_hint),

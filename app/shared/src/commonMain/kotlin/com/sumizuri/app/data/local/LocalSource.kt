@@ -270,7 +270,7 @@ class LocalSource(
         if (path.ext() == "epub" && novels) {
             val book = Epub(path.toString())
             val documents = if (index != null) listOfNotNull(book.documents.getOrNull(index)) else book.documents
-            return documents.mapIndexed { i, document -> SourcePage(i, text = book.words(document)) }.filter {
+            return documents.mapIndexed { i, document -> book.page(i, document) }.filter {
                 !it.text.isNullOrBlank()
             }
         }

@@ -16,6 +16,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import com.sumizuri.app.feature.learning.LocalStudy
+import com.sumizuri.app.feature.learning.letterAt
 
 // What to do with a word that was held down. It is null where words cannot be looked up.
 val LocalWordLookup = staticCompositionLocalOf<((String) -> Unit)?> { null }
@@ -33,9 +34,12 @@ fun LookupText(text: String, style: TextStyle, modifier: Modifier = Modifier, pa
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 val held = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
-                val position = layout?.getOffsetForPosition(held.position) ?: return@awaitEachGesture
-                if (study != null && position in text.indices && study.pick(paragraph, offset + position)) {
-                    waitForUpOrCancellation()?.consume()
+
+                if (study != null) {
+                    val position = layout?.letterAt(held.position) ?: return@awaitEachGesture
+                    if (position in text.indices && study.pick(paragraph, offset + position)) {
+                        waitForUpOrCancellation()?.consume()
+                    }
                     return@awaitEachGesture
                 }
                 val word = layout?.let { WordPick.at(text, it.getOffsetForPosition(held.position)) }

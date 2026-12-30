@@ -48,7 +48,9 @@ internal suspend fun LearningStore.cachePages(pages: Map<String, List<Bubble>>) 
             it.reset()
         }
     }
-    execSQL("DELETE FROM recognition WHERE rowid <= (SELECT rowid FROM recognition ORDER BY rowid DESC LIMIT 1 OFFSET 1000)")
+    execSQL(
+        "DELETE FROM recognition WHERE rowid <= (SELECT rowid FROM recognition ORDER BY rowid DESC LIMIT 1 OFFSET 1000)",
+    )
 }
 
 internal suspend fun LearningStore.clearRecognition() = access {
@@ -65,8 +67,10 @@ private data class Scan(val img_width: Int, val img_height: Int, val blocks: Lis
 @Serializable
 private data class Block(val box: List<Int>, val lines: List<String>, val vertical: Boolean = false)
 
+private val mokuroJson = Json { ignoreUnknownKeys = true }
+
 internal fun mokuroPages(body: String, keys: List<String>): Map<String, List<Bubble>> {
-    val pages = Json { ignoreUnknownKeys = true }.decodeFromString<Mokuro>(body).pages
+    val pages = mokuroJson.decodeFromString<Mokuro>(body).pages
     require(keys.size in 1..1000 && keys.size == pages.size && keys.distinct().size == keys.size)
     return keys.zip(pages).associate { (key, page) ->
         require(page.img_width > 0 && page.img_height > 0)
@@ -75,8 +79,14 @@ internal fun mokuroPages(body: String, keys: List<String>): Map<String, List<Bub
             if (text.isEmpty()) return@mapNotNull null
             require(block.box.size == 4)
             val (l, t, r, b) = block.box
-            Bubble(l.toFloat() / page.img_width, t.toFloat() / page.img_height,
-                r.toFloat() / page.img_width, b.toFloat() / page.img_height, text, block.vertical)
+            Bubble(
+                l.toFloat() / page.img_width,
+                t.toFloat() / page.img_height,
+                r.toFloat() / page.img_width,
+                b.toFloat() / page.img_height,
+                text,
+                block.vertical,
+            )
         }
     }
 }

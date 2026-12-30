@@ -133,7 +133,10 @@ class Epub(private val path: String) {
     }
 
     // The words of a document as paragraphs with blank lines between them.
-    fun words(document: String): String = htmlToText(runCatching { text(document) }.getOrDefault(""))
+    fun page(index: Int, document: String): com.sumizuri.app.source.model.SourcePage {
+        val markup = runCatching { text(document) }.getOrDefault("")
+        return epubTextPage(index, markup)
+    }
 }
 
 // The attributes of one tag, by name.
@@ -178,3 +181,12 @@ internal fun htmlToText(html: String): String {
 
 // Text with its tags taken out and its entities written as letters.
 internal fun plainText(markup: String): String = Entities.unescape(markup.replace(Tag, ""))
+
+// Keep the original text available when the reader does not use dictionary lookup.
+private val RubyReading = Regex("""<(rt|rp)\b[^>]*>.*?</\1\s*>""", Spanning)
+
+internal fun epubTextPage(index: Int, markup: String): com.sumizuri.app.source.model.SourcePage {
+    val plain = htmlToText(markup)
+    val base = if (RubyReading.containsMatchIn(markup)) htmlToText(markup.replace(RubyReading, "")) else null
+    return com.sumizuri.app.source.model.SourcePage(index, text = plain, baseText = base)
+}
