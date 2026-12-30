@@ -36,7 +36,7 @@ internal fun UpdateGridTile(
     modifier: Modifier = Modifier,
 ) {
     val source = remember { MutableInteractionSource() }
-    val caption = feedSpanText(item.title.kind, item.numbers, null)
+    val caption = feedItemText(item)
     val tap = modifier
         .feedbackScale(
             source,
@@ -62,7 +62,7 @@ internal fun UpdateGridTile(
                     caption,
                     style = MaterialTheme.typography.labelSmall,
                     color = Color.White.copy(alpha = 0.8f),
-                    maxLines = 1,
+                    maxLines = if (item.seasons.all { it == null }) 1 else 2,
                 )
             }
         }
@@ -82,7 +82,7 @@ internal fun UpdateGridTile(
                 caption,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
+                maxLines = if (item.seasons.all { it == null }) 1 else 2,
             )
         }
     }

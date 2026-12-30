@@ -29,4 +29,6 @@ data class ChapterItem(
     val tags: Map<String, String> = emptyMap(),
     // The picture of the chapter itself, such as the cover of a volume.
     val thumbnailUrl: String? = null,
+    // Its address at the source.
+    val url: String = "",
 )

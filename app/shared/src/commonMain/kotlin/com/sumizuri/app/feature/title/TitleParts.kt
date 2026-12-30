@@ -49,6 +49,7 @@ internal fun Chapter.toItem() = ChapterItem(
     id = id,
     number = number,
     name = name?.takeIf { it.isNotBlank() },
+    url = url,
     at = publishedAt,
     read = read,
     bookmarked = bookmarked,

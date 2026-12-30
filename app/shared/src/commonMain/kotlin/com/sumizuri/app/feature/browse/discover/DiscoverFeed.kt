@@ -1,7 +1,11 @@
 package com.sumizuri.app.feature.browse.discover
 
+import com.sumizuri.app.data.library.CardName
 import com.sumizuri.app.data.library.ShowRules
-import com.sumizuri.app.data.library.seasonNumber
+import com.sumizuri.app.data.library.cardName
+import com.sumizuri.app.data.library.foldName
+import com.sumizuri.app.data.library.oneEachShow
+import com.sumizuri.app.data.library.otherShows
 import com.sumizuri.app.data.library.showName
 import com.sumizuri.app.data.model.Kind
 import com.sumizuri.app.data.model.Title
@@ -11,16 +15,17 @@ import com.sumizuri.app.source.SourceManager
 import com.sumizuri.app.source.model.FilterType
 import com.sumizuri.app.source.model.SourceCatalog
 import com.sumizuri.app.source.model.SourceEntry
+import com.sumizuri.app.source.model.names
 import com.sumizuri.app.source.repo.InstalledSource
 import com.sumizuri.app.source.valueOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -42,27 +47,36 @@ private const val GenresAsked = 2
 private const val EmptyTries = 4
 
 // A title a source offers on the Browse page, with the source it came from.
-internal class Pick(val source: InstalledSource, val entry: SourceEntry, rules: ShowRules = ShowRules()) : Shown {
+internal class Pick(val source: InstalledSource, val entry: SourceEntry, private val rules: ShowRules = ShowRules()) :
+    Shown {
+    private val card = named(entry.title)
     override val key: String = source.id + "|" + entry.url
-    override val title: Title = entry.asTitle(source.kind, source.id)
+    override val title: Title = entry.asTitle(source.kind, source.id).copy(name = card.name)
     override val name: String = sameName(entry.title)
 
     // The show it belongs to, so the seasons and parts of one show take one place where the rules join that kind.
-    val show: String = if (rules.joins(source.kind)) sameName(showName(entry.title, rules)) else name
+    var show: String = if (rules.joins(source.kind)) sameName(showName(entry.title, rules)) else name
 
-    // Where it comes among the seasons of its show, the first season or the show alone first.
-    val seasonOrder: Int get() = seasonNumber(null, entry.title) ?: 1
-    override val label: String get() = entry.title
+    // The same show by the other names the source gives it.
+    val otherShows: List<String> =
+        if (rules.joins(source.kind)) otherShows(entry.title, entry.names.drop(1), rules) else emptyList()
+
+    override val label: String get() = card.name
+    override val season: String? get() = card.season
     override val from: String get() = source.name
     override val genres: List<String> get() = entry.genres
+
+    // What its card says for a name the source gave it, which is the show alone where the rules join that kind.
+    fun named(title: String): CardName = if (rules.joins(source.kind)) cardName(title, rules) else CardName(title)
 }
 
-// A title on Browse, from a source or from the library: its key, the title to draw, its name to compare, the words to show, where it is from and its genres.
+// A title on Browse, from a source or from the library: its key, the title to draw, its name to compare, the words to show, the season it opens when it stands for a show, where it is from and its genres.
 internal interface Shown {
     val key: String
     val title: Title
     val name: String
     val label: String
+    val season: String? get() = null
     val from: String
     val genres: List<String>
 }
@@ -75,11 +89,8 @@ internal class Held(override val title: Title, override val from: String) : Show
     override val genres: List<String> get() = title.genres
 }
 
-// A name as it is compared, so the same title from two sources is seen as one: only its letters and digits, in small letters, with spaces, marks and quotes left out. A name with none of those, such as one made of signs, is kept as it is.
-internal fun sameName(name: String): String {
-    val kept = buildString { for (char in name) if (char.isLetterOrDigit()) append(char.lowercaseChar()) }
-    return kept.ifEmpty { name.trim().lowercase() }
-}
+// A name as it is compared, so the same title from two sources is seen as one: only its letters and digits, in small letters, with spaces, marks and quotes left out and long vowels written once. A name with none of those, such as one made of signs, is kept as it is.
+internal fun sameName(name: String): String = foldName(name).ifEmpty { name.trim().lowercase() }
 
 // The lists the page can show.
 internal enum class ListKind { Popular, Latest, ForYou, Search }
@@ -153,21 +164,24 @@ internal class Feed(
     private val lock = Mutex()
     private val done = HashSet<String>()
 
+    // Every title a source gave so far, shown or joined with another season of its show.
+    private val given = HashSet<String>()
+
     // What each source offers to ask by genre, read once. The sources are asked side by side, so these are kept under a lock of their own.
     private val memo = Mutex()
     private val genreAsks = HashMap<String, List<Pair<String, Any>>>()
     private val catalogs = HashMap<String, List<SourceCatalog>>()
-    private var job: Job? = null
 
     // Asks for the next page, unless one is coming or there is no more.
     fun more() {
-        if (job?.isActive == true || mutable.value.ended) return
+        // The state says whether a page is coming, as the job of the last one still runs for a moment after it is told to be done, and asking in that moment would be lost.
+        val before = mutable.getAndUpdate { if (it.ended) it else it.copy(loading = true) }
+        if (before.loading || before.ended) return
         // The merging of what the sources give runs away from the screen, so a page coming in never stops a scroll.
-        job = scope.launch(Dispatchers.Default) { nextPage() }
+        scope.launch(Dispatchers.Default) { nextPage() }
     }
 
     private suspend fun nextPage() {
-        mutable.update { it.copy(loading = true) }
         var tries = 0
         while (tries < EmptyTries) {
             tries++
@@ -198,18 +212,25 @@ internal class Feed(
                     val answer = withTimeoutOrNull(ListAskMs.milliseconds) { fetch(installed, page) }
                     val got = answer.orEmpty().map { Pick(installed, it, rules) }
                     val next = lock.withLock {
+                        got.forEach(::joinByNames)
                         // A page that failed or took too long is asked again next time, and only a source that failed twice in a row is let go. One that answered with nothing new has no more.
                         val failedTimes = if (answer == null) (failures[installed.id] ?: 0) + 1 else 0
                         failures[installed.id] = failedTimes
                         if (answer == null && failedTimes < FailsBeforeGone) pageOf[installed.id] = page - 1
                         val gaveUp = answer == null && failedTimes >= FailsBeforeGone
-                        val ranOut = gaveUp || (answer != null && got.none { it.show !in shown })
+                        // A page of later seasons of shows that are there already is still a page, so only one with no title that was not given before is the end.
+                        val news = got.count { given.add(it.key) }
+                        val ranOut = gaveUp || (answer != null && news == 0)
                         if (ranOut) {
                             done += installed.id
                         } else if (got.isNotEmpty()) {
                             batch[installed.id] = got
                         }
-                        val fresh = oneEachShow(turns(batch.values.toList()).filter { it.show !in shown })
+                        val fresh = oneEachShow(
+                            turns(batch.values.toList()).filter { it.show !in shown },
+                            { it.show },
+                            { it.entry.title },
+                        )
                         mutable.update { it.copy(picks = before + fresh) }
                         if (ranOut) {
                             waiting.removeFirstOrNull()?.also {
@@ -229,6 +250,17 @@ internal class Feed(
         val ended = active.all { it.id in done } && waiting.isEmpty()
         lock.withLock { mutable.update { it.copy(ended = ended) } }
         return !ended
+    }
+
+    // The show each name stands for in this list, as the first title that carried it was named.
+    private val showOf = HashMap<String, String>()
+
+    // Gives a title the show an earlier one was listed as when they share a name, as one site writes the English name and another the Japanese one.
+    private fun joinByNames(pick: Pick) {
+        val all = listOf(pick.show) + pick.otherShows
+        val show = all.firstNotNullOfOrNull(showOf::get) ?: pick.show
+        pick.show = show
+        for (name in all) if (name !in showOf) showOf[name] = show
     }
 
     // Lets go of the sources that ran out and fills their places from the ones waiting, so the list keeps as many sources as it started with.
@@ -311,10 +343,6 @@ internal class Feed(
         }
     }
 }
-
-// One title for each show, in the place the show first came, and the earliest season of it that came.
-private fun oneEachShow(picks: List<Pick>): List<Pick> =
-    picks.groupBy { it.show }.values.map { same -> same.minBy { it.seasonOrder } }
 
 // Lists taken in turn, one from each, with the same title kept once.
 private fun <T> turns(lists: List<List<T>>): List<T> {

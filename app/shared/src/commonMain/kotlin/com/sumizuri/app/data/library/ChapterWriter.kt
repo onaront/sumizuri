@@ -5,6 +5,7 @@ import com.sumizuri.app.data.db.AppDatabase
 import com.sumizuri.app.data.db.chapter.ChapterEntity
 import com.sumizuri.app.data.db.chapter.ChapterPlaceInList
 import com.sumizuri.app.data.migration.chapterNumbers
+import com.sumizuri.app.data.migration.isExtra
 import com.sumizuri.app.data.model.chapterTagsText
 import com.sumizuri.app.data.text.nowMillis
 import com.sumizuri.app.source.model.SourceChapter
@@ -99,14 +100,16 @@ internal class ChapterWriter(private val db: AppDatabase) {
         val was = rows.associate { it.url to it.name }
         val renamed = chapters
             .mapNotNull { chapter ->
-                val name = chapter.title.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                // A film loses a name that was only its number, and no other name is taken away.
+                val name = chapter.title.takeIf { it.isNotBlank() }
+                if (name == null && !isExtra(chapter)) return@mapNotNull null
                 if (chapter.url in was && was[chapter.url] != name) chapter.url to name else null
             }.toMap()
         if (renamed.isEmpty()) return
         db.withWriteTransaction { for ((url, name) in renamed) db.chapters().setName(titleId, url, name) }
     }
 
-    // Chapters saved with no number, before the number was read from the name, take the one they have now. A number above zero is never changed, so a chapter keeps its place and its marks.
+    // Chapters saved with no number, before the number was read from the name, take the one they have now, and so do the films of a show that all had the same one. Any other number above zero is never changed, so a chapter keeps its place and its marks.
     private suspend fun keepNumbers(
         titleId: Long,
         chapters: List<SourceChapter>,
@@ -117,7 +120,8 @@ internal class ChapterWriter(private val db: AppDatabase) {
         val found = chapters.indices
             .mapNotNull { index ->
                 val before = was[chapters[index].url] ?: return@mapNotNull null
-                if (before <= 0 && numbers[index] > 0) chapters[index].url to numbers[index] else null
+                val wrong = before <= 0 || (before != numbers[index] && isExtra(chapters[index]))
+                if (wrong && numbers[index] > 0) chapters[index].url to numbers[index] else null
             }.toMap()
         if (found.isEmpty()) return
         db.withWriteTransaction { for ((url, number) in found) db.chapters().setNumber(titleId, url, number) }

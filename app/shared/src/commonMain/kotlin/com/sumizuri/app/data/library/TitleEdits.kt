@@ -162,6 +162,18 @@ class TitleEdits(private val db: AppDatabase) {
         }
     }
 
+    // A source that joins the seasons of a show lists them all under each of its entries, so a title saved from the second season holds the whole show. It is then named after the show, and its name stays among the other names. A name the person wrote is not touched.
+    suspend fun nameShow(titleId: Long) {
+        val now = db.titles().get(titleId) ?: return
+        if (EditedPart.Name in partsOf(db.settings().get(editedKey(titleId)))) return
+        val seasons = realSeasons(db.trackerLinks().seasonsOf(titleId).map { it.season to it.name })
+        if (seasons.size < 2) return
+        val show = wholeShowName(now.name, seasons.values)
+        if (show == now.name) return
+        keepAltName(titleId, now.name)
+        db.titles().setDetails(titleId, show, now.author, now.summary, now.status, now.genres, nowMillis())
+    }
+
     private suspend fun keepAltName(titleId: Long, name: String) = keepNames(titleId, listOf(AltName(name)))
 
     // Keeps names among the other names whatever the source says later, such as the one a title had before it was given another or moved.

@@ -31,13 +31,13 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.sumizuri.app.data.model.FeedItem
 import com.sumizuri.app.data.model.Kind
+import com.sumizuri.app.feature.title.chapter.spotText
 import com.sumizuri.app.shared.resources.Res
 import com.sumizuri.app.shared.resources.library_hover_continue
 import com.sumizuri.app.ui.kit.art.InkButton
 import com.sumizuri.app.ui.kit.card.AppCard
 import com.sumizuri.app.ui.kit.cover.CoverArt
 import com.sumizuri.app.ui.language.stringResource
-import com.sumizuri.app.ui.text.numberedUnit
 
 private val PageCardWidth = 300.dp
 private val PageCardHeight = 200.dp
@@ -87,7 +87,7 @@ internal fun PageCard(item: FeedItem, scale: Float, onOpen: (Long) -> Unit, onCo
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        numberedUnit(item.title.kind, item.number),
+                        spotText(item.title.kind, item.number, item.season),
                         color = Color.White.copy(alpha = 0.75f),
                         style = MaterialTheme.typography.labelMedium,
                     )

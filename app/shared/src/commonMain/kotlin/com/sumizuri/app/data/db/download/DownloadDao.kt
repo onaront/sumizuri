@@ -4,6 +4,7 @@ import androidx.room3.Dao
 import androidx.room3.Insert
 import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
+import com.sumizuri.app.data.db.chapter.SeasonTold
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -15,7 +16,7 @@ interface DownloadDao {
     // Every download with the names it is shown by: the one being saved, then the ones still to do in the order they were asked for, then the saved ones by title and number.
     @Query(
         """
-        SELECT d.*, t.name AS titleName, c.name AS chapterName, c.number, t.kind
+        SELECT d.*, t.name AS titleName, c.name AS chapterName, c.number, t.kind, $SeasonTold
         FROM download d JOIN chapter c ON c.id = d.chapterId JOIN title t ON t.id = d.titleId
         ORDER BY CASE d.state WHEN 1 THEN 0 WHEN 2 THEN 2 ELSE 1 END, CASE WHEN d.state = 2 THEN t.name END COLLATE NOCASE, d.queuedAt, c.number
         """,

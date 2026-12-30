@@ -6,6 +6,7 @@ import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
 import com.sumizuri.app.data.db.category.TitleTime
 import com.sumizuri.app.data.db.chapter.FeedRow
+import com.sumizuri.app.data.db.chapter.SeasonTold
 import com.sumizuri.app.data.db.chapter.UpdateRow
 import kotlinx.coroutines.flow.Flow
 
@@ -14,7 +15,7 @@ interface ProgressDao {
     // Newest reads first, straight off the readAt index. A chapter that was begun counts as well as one that was finished, since it has a time from when it was opened.
     @Query(
         """
-        SELECT p.titleId, c.number, p.readAt AS at FROM progress p
+        SELECT p.titleId, c.number, p.readAt AS at, $SeasonTold FROM progress p
         CROSS JOIN chapter c ON c.id = p.chapterId
         WHERE p.readAt IS NOT NULL
         ORDER BY p.readAt DESC LIMIT :limit
@@ -25,7 +26,7 @@ interface ProgressDao {
     // The same reads with the chapter that was read, newest first, as rows the feed folds by day.
     @Query(
         """
-        SELECT p.chapterId AS id, p.titleId, c.number, NULL AS name, p.readAt AS at FROM progress p
+        SELECT p.chapterId AS id, p.titleId, c.number, NULL AS name, p.readAt AS at, $SeasonTold FROM progress p
         CROSS JOIN chapter c ON c.id = p.chapterId
         WHERE p.readAt IS NOT NULL
         ORDER BY p.readAt DESC LIMIT :limit

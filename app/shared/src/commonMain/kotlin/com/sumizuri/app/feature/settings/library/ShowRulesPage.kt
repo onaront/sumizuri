@@ -12,6 +12,7 @@ import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.JoinInner
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.LiveTv
+import androidx.compose.material.icons.outlined.LooksTwo
 import androidx.compose.material.icons.outlined.Numbers
 import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +46,8 @@ import com.sumizuri.app.shared.resources.show_rules_never
 import com.sumizuri.app.shared.resources.show_rules_never_hint
 import com.sumizuri.app.shared.resources.show_rules_notes
 import com.sumizuri.app.shared.resources.show_rules_notes_hint
+import com.sumizuri.app.shared.resources.show_rules_numbers
+import com.sumizuri.app.shared.resources.show_rules_numbers_hint
 import com.sumizuri.app.shared.resources.show_rules_on
 import com.sumizuri.app.shared.resources.show_rules_on_hint
 import com.sumizuri.app.shared.resources.show_rules_parts
@@ -171,6 +174,13 @@ fun ShowRulesRoute(onBack: () -> Unit) {
                             it.copy(roman = on)
                         }
                     }, Res.string.show_rules_roman_hint, Icons.Outlined.Numbers)
+                }
+                padded {
+                    SwitchSetting(Res.string.show_rules_numbers, now.numbers, { on ->
+                        change {
+                            it.copy(numbers = on)
+                        }
+                    }, Res.string.show_rules_numbers_hint, Icons.Outlined.LooksTwo)
                 }
             }
             SettingsSection(Res.string.show_rules_group_own) {

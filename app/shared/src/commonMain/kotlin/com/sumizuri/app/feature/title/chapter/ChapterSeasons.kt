@@ -28,9 +28,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.sumizuri.app.data.library.isExtras
+import com.sumizuri.app.data.library.realSeasons
 import com.sumizuri.app.data.library.seasonNumber
 import com.sumizuri.app.data.library.seasonSlices
+import com.sumizuri.app.data.library.wholeShowName
 import com.sumizuri.app.data.model.Kind
+import com.sumizuri.app.data.model.SeasonTag
 import com.sumizuri.app.data.model.Title
 import com.sumizuri.app.feature.title.ChapterItem
 import com.sumizuri.app.shared.resources.Res
@@ -91,10 +95,17 @@ internal fun seasonNumbers(seasons: List<Pair<String?, String?>>): Map<String, I
         seasonNumber(key, names.firstNotNullOfOrNull { it?.takeIf(String::isNotBlank) })?.let { key to it }
     }.toMap()
 
+// The name of a title that holds these seasons, which is the show alone when there are several, whichever season the source named it after.
+internal fun showOfSeasons(title: String, seasons: List<Pair<String?, String?>>): String {
+    val real = realSeasons(seasons)
+    return if (real.size < 2) title else wholeShowName(title, real.values)
+}
+
 // The name each season is looked up by elsewhere, by its key: its own name, the title for the first numbered season, or the title with the number. Nothing when there are fewer than two seasons.
-internal fun seasonLookupNames(titleName: String, seasons: List<Pair<String?, String?>>): Map<String, String> {
+internal fun seasonLookupNames(title: String, seasons: List<Pair<String?, String?>>): Map<String, String> {
     val byKey = seasons.groupBy({ it.first }, { it.second })
     if (byKey.size < 2) return emptyMap()
+    val titleName = showOfSeasons(title, seasons)
     return byKey
         .mapNotNull { (key, names) ->
             if (key == null) return@mapNotNull null
@@ -119,8 +130,10 @@ internal fun seasonLookupNames(titleName: String, seasons: List<Pair<String?, St
 // Whether the seasons of a title are shown as wide cards with the stills their source gives. All seasons of a title share one shape, so the rows line up. When at least half of them have a poster found for them, every card is a poster, and one without shows the cover of the title. With fewer, the stills look better than a row of the same cover.
 internal fun seasonsAreWide(seasons: List<SeasonGroup>, title: Title, covers: Map<String, String>): Boolean {
     if (title.kind != Kind.Anime || seasons.none { it.coverUrl != null }) return false
-    val posters = seasons.count { group -> group.key?.let(covers::get) != null }
-    return posters * 2 < seasons.size
+    // Films and specials seldom have a poster of their own, so they have no say.
+    val real = seasons.filterNot { isExtras(it.key, it.name) }
+    val posters = real.count { group -> group.key?.let(covers::get) != null }
+    return posters * 2 < real.size
 }
 
 // The season the list shows, kept across a turn of the screen. Null shows the seasons to pick from.
@@ -138,17 +151,17 @@ internal fun seasonTitle(key: String?, name: String?, isFirst: Boolean): String 
     else -> key
 }
 
-// A chapter named by its number, with its season in front when the title has seasons.
+// A chapter by its name or its number, with its season in front when the title has seasons.
 @Composable
-internal fun spotText(kind: Kind, number: Double, season: SeasonTag?): String {
-    val numbered = numberedUnit(kind, number)
-    return if (season ==
-        null
-    ) {
-        numbered
-    } else {
-        stringResource(Res.string.season_spot, seasonTitle(season.key, season.name, season.isFirst), numbered)
-    }
+internal fun spotText(kind: Kind, number: Double, season: SeasonTag?, name: String? = null): String =
+    withSeason(season, name ?: numberedUnit(kind, number))
+
+// Words about a chapter with its season in front, or alone when there is no season to tell.
+@Composable
+internal fun withSeason(season: SeasonTag?, text: String): String = if (season == null) {
+    text
+} else {
+    stringResource(Res.string.season_spot, seasonTitle(season.key, season.name, season.isFirst), text)
 }
 
 // One season as a card with its picture, a check once every episode is watched, a bar while it is part way, its name and how far it is.
@@ -165,8 +178,8 @@ internal fun SeasonCard(
     val total = group.chapters.size
     Column(modifier.clip(MaterialTheme.shapes.small).clickable(onClick = onOpen).padding(bottom = 6.dp)) {
         Box {
-            // A poster card shows the poster found for the season, or the cover of the title. A wide card shows the still its source gives, or the poster when it has none.
-            val picture = if (wide) group.coverUrl ?: art else art
+            // A poster card shows the poster found for the season, or the one its source gives, or the cover of the title. A wide card shows the still its source gives, or the poster when it has none.
+            val picture = if (wide) group.coverUrl ?: art else art ?: group.coverUrl
             // A poster found elsewhere is not a picture of the source, so it is asked for without the site of the source and away from its route. The cover of the title shows while it comes.
             val found = picture != null && picture == art
             CoverArt(
@@ -237,7 +250,7 @@ internal fun SeasonRow(
     }
 }
 
-// Over the episodes of an open season: the way back to all seasons and the name of this one.
+// Over the episodes of an open season: the way back to all seasons, the name of this one and how far it is.
 @Composable
 internal fun SeasonHeading(group: SeasonGroup, onBack: () -> Unit) {
     Row(
@@ -254,14 +267,20 @@ internal fun SeasonHeading(group: SeasonGroup, onBack: () -> Unit) {
             Modifier.size(20.dp),
             tint = MaterialTheme.colorScheme.primary,
         )
-        Text(
-            seasonTitle(group),
-            Modifier.padding(start = 10.dp).weight(1f),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Column(Modifier.padding(start = 10.dp).weight(1f)) {
+            Text(
+                seasonTitle(group),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                stringResource(Res.string.season_progress, group.watched, group.chapters.size),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Text(
             stringResource(Res.string.season_back),
             style = MaterialTheme.typography.labelLarge,

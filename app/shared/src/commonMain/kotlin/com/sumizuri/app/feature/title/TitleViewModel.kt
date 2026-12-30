@@ -26,6 +26,7 @@ import com.sumizuri.app.feature.comments.CommentsTarget
 import com.sumizuri.app.feature.title.chapter.continueTargetOf
 import com.sumizuri.app.feature.title.chapter.seasonLookupNames
 import com.sumizuri.app.feature.title.chapter.seasonNumbers
+import com.sumizuri.app.feature.title.chapter.showOfSeasons
 import com.sumizuri.app.source.SourceError
 import com.sumizuri.app.source.SourceManager
 import com.sumizuri.app.source.browser.ChallengeSolver
@@ -175,7 +176,7 @@ class TitleViewModel(
                     val seasons = chapters.map { it.season to it.seasonName }
                     SeasonAsk(
                         title.inLibrary,
-                        title.name,
+                        showOfSeasons(title.name, seasons),
                         seasonLookupNames(title.name, seasons),
                         seasonNumbers(seasons),
                     )

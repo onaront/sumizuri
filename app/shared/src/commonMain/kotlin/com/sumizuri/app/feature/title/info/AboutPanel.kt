@@ -164,7 +164,7 @@ private fun aboutFacts(state: TitleState, title: Title): List<Fact> {
             Triple(
                 Icons.Outlined.AutoStories,
                 Res.string.title_info_progress.forKind(title.kind),
-                it.name ?: spotText(title.kind, it.number, tagOf(it)),
+                spotText(title.kind, it.number, tagOf(it), it.name),
             )
     }
     state.sourceName?.let {

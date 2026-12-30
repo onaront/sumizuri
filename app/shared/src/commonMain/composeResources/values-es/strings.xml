@@ -3419,6 +3419,8 @@
     <string name="show_rules_parts_hint">Como Part 2, Cour 2 o The Final Part.</string>
     <string name="show_rules_roman">Números romanos</string>
     <string name="show_rules_roman_hint">Como Overlord IV.</string>
+    <string name="show_rules_numbers">Números al final</string>
+    <string name="show_rules_numbers_hint">Como Psycho-Pass 2. Kaiju No. 8 queda entero.</string>
     <string name="show_rules_group_own">Tus propias palabras</string>
     <string name="show_rules_words">Más palabras de temporada</string>
     <string name="show_rules_words_hint">Una por línea, como Staffel o Saison.</string>

@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.Flow
 interface ChapterDao {
     @Query(
         """
-        SELECT c.id, c.number, c.name, c.publishedAt, COALESCE(p.read, 0) AS read, c.bookmarked, p.readAt, p.position, c.season, c.seasonName, c.seasonCoverUrl, c.sourceOrder, c.scanlator, c.language, c.volume, c.tags, c.thumbnailUrl
+        SELECT c.id, c.number, c.name, c.publishedAt, COALESCE(p.read, 0) AS read, c.bookmarked, p.readAt, p.position, c.season, c.seasonName, c.seasonCoverUrl, c.sourceOrder, c.scanlator, c.language, c.volume, c.tags, c.thumbnailUrl, c.url
         FROM chapter c LEFT JOIN progress p ON p.chapterId = c.id
         WHERE c.titleId = :titleId ORDER BY c.number DESC, c.id DESC
         """,
@@ -35,7 +35,7 @@ interface ChapterDao {
     // Only the chapters that came out once the title was in the library are news, less a day for the sources that give the day of a chapter and not its hour; the ones it had before were never new.
     @Query(
         """
-        SELECT c.titleId, c.number, c.publishedAt AS at FROM chapter c
+        SELECT c.titleId, c.number, c.publishedAt AS at, $SeasonTold FROM chapter c
         CROSS JOIN title t ON t.id = c.titleId
         WHERE c.publishedAt > 0 AND t.inLibrary = 1
         AND c.publishedAt >= t.addedAt - 86400000
@@ -47,7 +47,7 @@ interface ChapterDao {
     // The newest chapters that are not read, of titles in the library whose source is installed and on. CROSS JOIN keeps chapters on the outside so the date index gives the order. The titles of a missing source are left out before the limit, so they cannot fill it with chapters the page would not show. Only the ones that came out once the title was in the library, as for the updates above.
     @Query(
         """
-        SELECT c.id, c.titleId, c.number, c.name, c.publishedAt AS at FROM chapter c
+        SELECT c.id, c.titleId, c.number, c.name, c.publishedAt AS at, $SeasonTold FROM chapter c
         CROSS JOIN title t ON t.id = c.titleId
         WHERE c.publishedAt > 0 AND t.inLibrary = 1
         AND c.publishedAt >= t.addedAt - 86400000
@@ -62,7 +62,7 @@ interface ChapterDao {
     // The same with no limit. It starts from the titles, as the count below does, since going through every chapter by date takes many times as long when nothing stops it.
     @Query(
         """
-        SELECT c.id, c.titleId, c.number, c.name, c.publishedAt AS at FROM title t
+        SELECT c.id, c.titleId, c.number, c.name, c.publishedAt AS at, $SeasonTold FROM title t
         CROSS JOIN chapter c ON c.titleId = t.id AND c.publishedAt >= t.addedAt - 86400000 AND c.publishedAt > 0
         WHERE t.inLibrary = 1
         AND t.sourceId IN (SELECT id FROM source WHERE enabled = 1)

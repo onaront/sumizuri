@@ -1,5 +1,9 @@
 package com.sumizuri.app.feature.updates.row
 
+import com.sumizuri.app.feature.title.chapter.withSeason
+import com.sumizuri.app.feature.title.chapter.seasonTitle
+import com.sumizuri.app.data.model.seasonOrder
+import com.sumizuri.app.data.model.feed.UpdateItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,6 +57,18 @@ internal fun feedSpanText(kind: Kind, numbers: List<Double>, name: String?): Str
     val high = numbers.max()
     if (low == high) return feedChapterText(kind, low, name)
     return stringResource(if (kind == Kind.Anime) Res.string.feed_episode_range else Res.string.feed_chapter_range, low.numberText(), high.numberText())
+}
+
+// The same for one item of a feed, with its season in front. An item with chapters of several seasons names the seasons, as their numbers start again and make no span.
+@Composable
+internal fun feedItemText(item: UpdateItem, name: String? = null): String {
+    val seasons = item.seasons.distinct()
+    if (seasons.size < 2) return withSeason(seasons.firstOrNull(), feedSpanText(item.title.kind, item.numbers, name))
+    val order = seasonOrder(seasons.map { it?.key })
+    return seasons
+        .sortedBy { order.rankOf(it?.key) }
+        .map { seasonTitle(it?.key, it?.name, it == null && order.noneIsFirst) }
+        .joinToString(", ")
 }
 
 // The words of a name that are only a way of saying a chapter or an episode, in the languages sources use most.

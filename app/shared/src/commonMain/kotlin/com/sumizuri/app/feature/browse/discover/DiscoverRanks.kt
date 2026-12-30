@@ -75,8 +75,9 @@ internal fun RankChart(
                 }
             }
         } else {
-            val count by rememberUpdatedState(columns.size)
-            val pager = rememberPagerState { count }
+            // The pager counts and names its columns at moments of its own, so both read the same list as titles come in.
+            val shown by rememberUpdatedState(columns)
+            val pager = rememberPagerState { shown.size }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 HorizontalPager(
                     pager,
@@ -84,8 +85,8 @@ internal fun RankChart(
                     contentPadding = PaddingValues(horizontal = PageGutter),
                     pageSpacing = PageGutter * 2,
                     verticalAlignment = Alignment.Top,
-                    key = { columns[it].first().key },
-                ) { index -> column(index, Modifier.fillMaxWidth()) }
+                    key = { shown.getOrNull(it)?.first()?.key ?: it },
+                ) { index -> if (index in columns.indices) column(index, Modifier.fillMaxWidth()) }
                 if (columns.size > 1) PageDashes(columns.size, pager.currentPage)
             }
         }
@@ -220,7 +221,7 @@ private fun ChartRow(pick: Shown, rank: Int?, ink: Float, saved: Boolean, showSo
                 overflow = TextOverflow.Ellipsis,
             )
             val genres = pick.genres.take(2)
-            val line = (if (showSource && pick.from.isNotBlank()) listOf(pick.from) else emptyList()) + genres
+            val line = listOfNotNull(pick.season, pick.from.takeIf { showSource && it.isNotBlank() }) + genres
             if (line.isNotEmpty()) {
                 Text(
                     line.joinToString("  ·  "),

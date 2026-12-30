@@ -67,16 +67,19 @@ internal fun rowLook(width: Dp, cell: Dp, gap: Dp): RowLook {
     return RowLook((room - gap * (columns - 1)) / columns, gap)
 }
 
-// Asks for more once the row is near its end.
+// Asks for more once the row is near its end. The pages are how many came so far, as one that only had more seasons of the shows that are there changes nothing else.
 @Composable
-internal fun MoreNearEnd(list: LazyListState, onMore: () -> Unit) {
+internal fun MoreNearEnd(list: LazyListState, pages: Int, onMore: () -> Unit) {
     val latest by rememberUpdatedState(onMore)
+    val came by rememberUpdatedState(pages)
     LaunchedEffect(list) {
         snapshotFlow {
+            // The count is part of what is watched, so a row that is still near its end after a small page asks again.
             val info = list.layoutInfo
-            info.totalItemsCount > 0 &&
+            val near = info.totalItemsCount > 0 &&
                 (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - RowMoreWithin
-        }.distinctUntilChanged().collect { near -> if (near) latest() }
+            Triple(near, info.totalItemsCount, came)
+        }.distinctUntilChanged().collect { (near) -> if (near) latest() }
     }
 }
 
@@ -89,13 +92,14 @@ internal fun CoverRow(
     showSource: Boolean,
     cover: Dp,
     onOpen: (Shown) -> Unit,
+    pages: Int,
     onMore: () -> Unit,
 ) {
     val list = rememberLazyListState()
     val look = LocalRowLook.current
     // The places at the end breathe together.
     val glow = rememberPlaceGlow()
-    MoreNearEnd(list, onMore)
+    MoreNearEnd(list, pages, onMore)
     EdgeRow(list, look.gap) {
         items(picks, key = { it.key }) { pick ->
             SuggestionCover(pick, owned, showSource, onOpen, Modifier.animateItem().width(cover))
@@ -126,16 +130,16 @@ internal fun SuggestionCover(
             showUnread = false,
             onLongClick = hide,
         )
-        if (showSource) SourceLabel(pick)
+        val under = listOfNotNull(pick.season, pick.from.takeIf { showSource })
+        if (under.isNotEmpty()) UnderCover(under.joinToString(" · "))
     }
 }
 
-// The name of the source under a cover, for lists that mix sources.
+// The quiet line under a cover: the season it opens, and the source in lists that mix sources.
 @Composable
-internal fun SourceLabel(pick: Shown, modifier: Modifier = Modifier) {
+private fun UnderCover(words: String) {
     Text(
-        pick.from,
-        modifier,
+        words,
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.outline,
         maxLines = 1,

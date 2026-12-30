@@ -34,16 +34,32 @@ data class ChapterRow(
     val volume: Double?,
     val tags: String?,
     val thumbnailUrl: String?,
+    val url: String,
 )
 
+// The season of a chapter and its name, for the rows that are shown away from their title. It is only told when the title has more than one, and a chapter with none is skipped before the others are looked at.
+internal const val SeasonTold = """
+    CASE WHEN c.season IS NOT NULL AND EXISTS (
+        SELECT 1 FROM chapter o WHERE o.titleId = c.titleId AND o.season IS NOT c.season
+    ) THEN c.season END AS season, c.seasonName
+"""
+
 // One line of the updates or history list, before it is joined to its title.
-data class FeedRow(val titleId: Long, val number: Double, val at: Long)
+data class FeedRow(val titleId: Long, val number: Double, val at: Long, val season: String?, val seasonName: String?)
 
 // The day a chapter of a title in the library came out, for working out when the next one is due.
 data class ReleaseRow(val titleId: Long, val at: Long)
 
 // A chapter that came out and is not read, for the updates page.
-data class UpdateRow(val id: Long, val titleId: Long, val number: Double, val name: String?, val at: Long)
+data class UpdateRow(
+    val id: Long,
+    val titleId: Long,
+    val number: Double,
+    val name: String?,
+    val at: Long,
+    val season: String?,
+    val seasonName: String?,
+)
 
 // The group, language, volume and other labels of a saved chapter, by its address.
 data class ChapterCredits(

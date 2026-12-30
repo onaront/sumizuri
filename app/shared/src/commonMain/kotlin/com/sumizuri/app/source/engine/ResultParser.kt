@@ -1,6 +1,8 @@
 package com.sumizuri.app.source.engine
 
 import com.fleeksoft.ksoup.nodes.Entities
+import com.sumizuri.app.data.library.seasonKey
+import com.sumizuri.app.data.library.videoName
 import com.sumizuri.app.data.model.AltName
 import com.sumizuri.app.data.model.AltNames
 import com.sumizuri.app.data.text.nowMillis
@@ -102,7 +104,7 @@ internal object ResultParser {
         val opensIn = label?.let { untilOpen(it.groupValues[1]) }
         return SourceChapter(
             url = titleId + PackedChapterMark + id,
-            title = name,
+            title = videoName(name, text(item, "season"), text(item, "seasonName")).orEmpty(),
             number =
             number(item, "number") ?: number(item, "chapNum")
                 ?: FirstNumber.find(name)?.value?.toDoubleOrNull(),
@@ -115,7 +117,7 @@ internal object ResultParser {
             label != null || flag(item, "isLocked") == true || flag(item, "locked") == true ||
                 LockedWord.containsMatchIn(name),
             unlocksAt = time(item["unlockAt"] ?: item["unlocksAt"]) ?: opensIn?.let { nowMillis() + it },
-            season = text(item, "season"),
+            season = seasonKey(text(item, "season"), text(item, "seasonName")),
             seasonName = text(item, "seasonName"),
             seasonCoverUrl = text(item, "seasonCover"),
             thumbnailUrl = text(item, "thumbnail")?.takeIf { it.startsWith("http://") || it.startsWith("https://") },

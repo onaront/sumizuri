@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.sumizuri.app.data.library.isExtras
 import com.sumizuri.app.data.model.ChapterFilter
 import com.sumizuri.app.feature.title.ChapterItem
 import com.sumizuri.app.feature.title.TitleCallbacks
@@ -56,7 +57,9 @@ internal fun LazyListScope.chapterSection(
     wideRows: Boolean = false,
 ) {
     val title = state.title ?: return
-    room("chapters-header", endInset) { ChapterHeader(state, calls) }
+    if (!model.pickingSeason || hasListChoice(state)) {
+        room("chapters-header", endInset) { ChapterHeader(state, calls, sorts = !model.pickingSeason) }
+    }
     // A title with seasons shows them as cards first, and an open season shows the way back over its episodes.
     if (model.pickingSeason) {
         val wide = seasonsAreWide(model.seasons, title, state.seasonCovers)
@@ -105,8 +108,10 @@ internal fun LazyListScope.chapterSection(
         return
     }
     // With pictures found for some episodes, every row and card has one, so they line up. An episode without its own takes the picture of its season or of the title.
+    // The poster of a group of films is of one of them, so another film takes the cover of the title instead.
     val standInOf: (ChapterItem) -> String? = { chapter ->
-        chapter.seasonCoverUrl ?: chapter.season?.let(state.seasonCovers::get) ?: title.coverUrl
+        val poster = chapter.season?.takeUnless { isExtras(it, chapter.seasonName) }?.let(state.seasonCovers::get)
+        chapter.seasonCoverUrl ?: poster ?: title.coverUrl
     }
     val artOf: (ChapterItem) -> String? = { chapter ->
         if (model.art.isEmpty()) null else model.art[chapter.key]?.url ?: standInOf(chapter)

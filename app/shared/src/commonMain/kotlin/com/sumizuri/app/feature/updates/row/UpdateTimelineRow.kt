@@ -84,7 +84,7 @@ internal fun UpdateTimelineRow(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                FeedChip(feedSpanText(item.title.kind, item.numbers, null))
+                FeedChip(feedItemText(item))
                 if (item.count > 1) FeedChip(unitCount(item.title.kind, item.count), quiet = true)
                 Text(
                     agoText(item.at),

@@ -63,7 +63,7 @@ internal fun UpdateCardRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            LineWithTime(feedSpanText(item.title.kind, item.numbers, item.name), item.at)
+            LineWithTime(feedItemText(item, item.name), item.at)
         }
         if (item.count > 1) CountPill(item.count)
         if (onClear != null) FeedActionButton(FeedAction.Clear, item.title.kind, onClear)

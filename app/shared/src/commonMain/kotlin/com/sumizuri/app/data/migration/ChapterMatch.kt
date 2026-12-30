@@ -1,6 +1,7 @@
 package com.sumizuri.app.data.migration
 
 import com.sumizuri.app.data.db.chapter.ChapterEntity
+import com.sumizuri.app.data.library.isExtras
 import com.sumizuri.app.data.model.readChapterName
 import com.sumizuri.app.data.text.deviceLanguage
 import com.sumizuri.app.source.model.SourceChapter
@@ -8,11 +9,28 @@ import kotlin.math.abs
 import kotlin.math.roundToLong
 
 // The number of each chapter as it is saved. Many sources give 0 or a number below zero when they have none, so a number above zero is taken as it is, and else the number in the name, such as 16 in Chapter 16. A chapter whose name has none keeps a 0 its source gave, and with nothing at all it takes its place in the list, counted from the end.
-fun chapterNumbers(chapters: List<SourceChapter>): List<Double> = chapters.mapIndexed { index, chapter ->
-    chapter.number?.takeIf { it > 0 }
-        ?: readChapterName(chapter.title).chapter
-        ?: chapter.number?.takeIf { it == 0.0 }
-        ?: (chapters.size - index).toDouble()
+fun chapterNumbers(chapters: List<SourceChapter>): List<Double> {
+    val numbers = chapters.mapIndexed { index, chapter ->
+        chapter.number?.takeIf { it > 0 }
+            ?: readChapterName(chapter.title).chapter
+            ?: chapter.number?.takeIf { it == 0.0 }
+            ?: (chapters.size - index).toDouble()
+    }
+    return if (chapters.any(::isExtra)) apartExtras(chapters, numbers) else numbers
+}
+
+// Whether a chapter is a film, a special or another extra of a show.
+internal fun isExtra(chapter: SourceChapter): Boolean = isExtras(chapter.season, chapter.seasonName)
+
+// Sources that join the entries of a show give each of its films the number one. Each takes a number of its own, so two films are not taken for one listed twice.
+private fun apartExtras(chapters: List<SourceChapter>, numbers: List<Double>): List<Double> {
+    val taken = HashMap<List<String?>, HashSet<Double>>()
+    return chapters.mapIndexed { index, chapter ->
+        val number = numbers[index]
+        if (!isExtra(chapter)) return@mapIndexed number
+        val used = taken.getOrPut(listOf(chapter.season, chapter.language, chapter.scanlator)) { HashSet() }
+        generateSequence(number) { it + 1 }.first(used::add)
+    }
 }
 
 // Two chapters are the same one when their numbers agree to the third decimal.

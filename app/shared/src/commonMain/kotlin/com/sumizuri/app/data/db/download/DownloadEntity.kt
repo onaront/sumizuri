@@ -65,4 +65,6 @@ data class DownloadRow(
     val chapterName: String?,
     val number: Double,
     val kind: Int,
+    val season: String?,
+    val seasonName: String?,
 )

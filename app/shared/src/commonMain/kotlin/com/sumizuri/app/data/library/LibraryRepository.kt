@@ -1,5 +1,6 @@
 package com.sumizuri.app.data.library
 
+import com.sumizuri.app.data.model.seasonTagOf
 import com.sumizuri.app.data.model.library.shelf.ShelfFacts
 import com.sumizuri.app.data.db.AppDatabase
 import com.sumizuri.app.data.db.chapter.FeedRow
@@ -226,7 +227,7 @@ class LibraryRepository(private val db: AppDatabase, private val scope: Coroutin
     fun title(id: Long): Flow<Title?> = combine(db.titles().observe(id), counts.of(id), look) { row, count, on -> row?.let { toTitle(it, count, on) } }
 
     fun chapters(titleId: Long): Flow<List<Chapter>> = db.chapters().observeOf(titleId).map { rows ->
-        rows.map { Chapter(it.id, it.number, it.name, it.publishedAt, it.read, it.bookmarked, it.readAt, it.position, it.season, it.seasonName, it.seasonCoverUrl, it.sourceOrder, it.scanlator, it.language, it.volume, chapterTags(it.tags), it.thumbnailUrl) }
+        rows.map { Chapter(it.id, it.number, it.name, it.publishedAt, it.read, it.bookmarked, it.readAt, it.position, it.season, it.seasonName, it.seasonCoverUrl, it.sourceOrder, it.scanlator, it.language, it.volume, chapterTags(it.tags), it.thumbnailUrl, it.url) }
     }
 
     // The order the person chose for the chapters of every title.
@@ -284,7 +285,11 @@ class LibraryRepository(private val db: AppDatabase, private val scope: Coroutin
     }
 
     // Saves the chapters a source lists. Gives the ids of the new ones.
-    suspend fun addChapters(titleId: Long, chapters: List<SourceChapter>): List<Long> = writer.add(titleId, chapters)
+    suspend fun addChapters(titleId: Long, chapters: List<SourceChapter>): List<Long> {
+        val added = writer.add(titleId, chapters)
+        if (chapters.any { it.season != null }) edits.nameShow(titleId)
+        return added
+    }
 
     // Dates a source found later for chapters it listed without them, and how many chapters still have none.
     suspend fun setChapterDates(titleId: Long, dates: Map<String, Long>) = writer.setDates(titleId, dates)
@@ -361,7 +366,7 @@ class LibraryRepository(private val db: AppDatabase, private val scope: Coroutin
             val byId = titleRows.associateBy { it.id }
             feedRows.mapNotNull { row ->
                 val title = byId[row.titleId]?.let { toTitle(it, null, on) } ?: return@mapNotNull null
-                FeedItem(title, row.number, row.at)
+                FeedItem(title, row.number, row.at, seasonTagOf(row.season, row.seasonName))
             }
         }
     }

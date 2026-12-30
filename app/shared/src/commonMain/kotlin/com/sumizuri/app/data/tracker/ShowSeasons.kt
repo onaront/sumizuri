@@ -3,6 +3,7 @@ package com.sumizuri.app.data.tracker
 import com.sumizuri.app.data.db.tracker.LastRead
 import com.sumizuri.app.data.db.tracker.SeasonMark
 import com.sumizuri.app.data.db.tracker.TrackerLinkEntity
+import com.sumizuri.app.data.library.isExtras
 import com.sumizuri.app.data.library.seasonNumber
 import com.sumizuri.app.data.model.seasonOrder
 import kotlin.math.floor
@@ -55,7 +56,8 @@ class ShowSeasons(val list: List<ShowSeason>, val apart: Boolean) {
         // The seasons the marks of one show make, or null when there are fewer than two. Episodes with no season are the first season when all others are numbered above one, and else extras such as films, which no season holds.
         fun of(marks: List<SeasonMark>): ShowSeasons? {
             val order = seasonOrder(marks.map { it.season })
-            val kept = order.keys.filter { it != null || order.noneIsFirst }
+            val names = marks.associate { it.season to it.name }
+            val kept = order.keys.filter { if (it == null) order.noneIsFirst else !isExtras(it, names[it]) }
             if (kept.size < 2) return null
             var highest = 0.0
             var apart = false

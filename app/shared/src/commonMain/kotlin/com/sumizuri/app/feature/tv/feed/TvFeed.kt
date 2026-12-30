@@ -44,9 +44,10 @@ import com.sumizuri.app.data.model.Kind
 import com.sumizuri.app.data.model.feed.FeedHeading
 import com.sumizuri.app.data.model.feed.UpdateItem
 import com.sumizuri.app.feature.title.chapter.lockPillText
+import com.sumizuri.app.feature.title.chapter.withSeason
 import com.sumizuri.app.feature.updates.row.feedChapterText
 import com.sumizuri.app.feature.updates.row.feedHeadingText
-import com.sumizuri.app.feature.updates.row.feedSpanText
+import com.sumizuri.app.feature.updates.row.feedItemText
 import com.sumizuri.app.feature.updates.row.groupByHeading
 import com.sumizuri.app.ui.kit.cover.CoverArt
 import com.sumizuri.app.ui.kit.cover.focus.focusAlignment
@@ -233,8 +234,16 @@ private fun EpisodeCard(item: UpdateItem, share: Float?, onPlay: () -> Unit, onO
 // What a card is called: the last episode of what was watched, or the new episodes, with the note of a lock left out.
 @Composable
 private fun episodeText(item: UpdateItem, watched: Boolean, lock: ChapterLock?): String {
-    val top = item.numbers.max()
+    val last = item.watchOrder.last()
+    val top = item.numbers[last]
     // The name belongs to the first episode, so it is only shown with that one.
-    val named = (lock?.name ?: item.name).takeIf { !watched || item.numbers.first() == top }
-    return if (watched) feedChapterText(Kind.Anime, top, named) else feedSpanText(Kind.Anime, item.numbers, named)
+    val named = (lock?.name ?: item.name).takeIf { !watched || last == 0 }
+    return if (watched) {
+        withSeason(
+            item.seasons[last],
+            feedChapterText(Kind.Anime, top, named),
+        )
+    } else {
+        feedItemText(item, named)
+    }
 }

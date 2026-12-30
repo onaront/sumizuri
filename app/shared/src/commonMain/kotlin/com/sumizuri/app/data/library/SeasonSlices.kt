@@ -26,7 +26,8 @@ fun <T> seasonSlices(items: List<T>, season: (T) -> String?, name: (T) -> String
         for (slice in slices) {
             val base = slice.name?.let(::partOf)
             val last = lastOrNull()
-            val lastBase = last?.let { if (it.merged) it.name else it.name?.let(::partOf) }
+            // The first part may be listed as the season alone, such as Season 3 before Season 3 Part 2.
+            val lastBase = last?.let { if (it.merged) it.name else it.name?.let { name -> partOf(name) ?: name } }
             if (base != null && last != null && base.equals(lastBase, ignoreCase = true)) {
                 this[size - 1] =
                     SeasonSlice(last.key, base, last.keys + slice.keys, last.isFirst, last.items + slice.items)

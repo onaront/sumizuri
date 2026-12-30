@@ -52,8 +52,8 @@ internal fun TvUpdatesRoute(onPlay: (Long) -> Unit, onOpenTitle: (Long) -> Unit)
         days,
         stringResource(Res.string.tv_updates_empty),
         shares = null,
-        // The lowest new episode of a card is played, so the episodes are watched in order.
-        onPlay = { onPlay(it.chapterIds[it.numbers.indexOf(it.numbers.min())]) },
+        // The first new episode of a card is played, so the episodes are watched in order.
+        onPlay = { onPlay(it.chapterIds[it.watchOrder.first()]) },
         onOpen = { onOpenTitle(it.title.id) },
     ) { first ->
         val progress = state.progress

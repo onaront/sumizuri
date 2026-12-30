@@ -135,9 +135,11 @@ internal fun ChapterWideRow(
         } else {
             StateMark(chapter, next, marks, preview, lock != null)
         }
+        // The card of the next one is brighter, so its quiet words are too.
+        val quiet = if (next) colors.onSurfaceVariant else colors.outline
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             if (named != null) {
-                Text(numbered, style = MaterialTheme.typography.labelMedium, color = colors.outline, maxLines = 1)
+                Text(numbered, style = MaterialTheme.typography.labelMedium, color = quiet, maxLines = 1)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -165,7 +167,7 @@ internal fun ChapterWideRow(
                     )
                 }
             }
-            ChapterSubtitle(if (art != null && !tall) chapter.copy(name = numbered) else chapter, marks, bar = false)
+            ChapterSubtitle(if (art != null && !tall) chapter.copy(name = numbered) else chapter, marks, false, quiet)
         }
         if (!preview) RowActions(chapter, kind, hovered, calls, download, marks)
     }

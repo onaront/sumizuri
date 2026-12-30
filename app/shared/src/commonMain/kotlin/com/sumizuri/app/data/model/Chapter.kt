@@ -24,6 +24,8 @@ data class Chapter(
     val tags: Map<String, String> = emptyMap(),
     // The picture of the chapter itself, such as the cover of a volume.
     val thumbnailUrl: String? = null,
+    // Its address at the source.
+    val url: String = "",
 )
 
 // Where a chapter sits in its title and what the reader needs to open it, with the ids of its neighbours.
@@ -48,4 +50,4 @@ data class ChapterPlace(
 )
 
 // One line of Updates or History, with the time as a number so the screen can put it into words.
-data class FeedItem(val title: Title, val number: Double, val at: Long)
+data class FeedItem(val title: Title, val number: Double, val at: Long, val season: SeasonTag? = null)

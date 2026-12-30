@@ -1,6 +1,9 @@
 package com.sumizuri.app.feature.tv.library
 
+import com.sumizuri.app.data.library.CardName
 import com.sumizuri.app.data.library.ShowRules
+import com.sumizuri.app.data.library.cardName
+import com.sumizuri.app.data.library.oneEachShow
 import com.sumizuri.app.data.library.showName
 import com.sumizuri.app.data.model.Kind
 import com.sumizuri.app.data.model.Title
@@ -23,9 +26,13 @@ private const val AskMs = 20_000L
 private const val FoundMax = 30
 
 // A title a source offers that is not in the library yet, with the source it came from.
-internal class Found(val source: InstalledSource, val entry: SourceEntry) {
+internal class Found(val source: InstalledSource, val entry: SourceEntry, rules: ShowRules) {
+    private val card = if (rules.joins(Kind.Anime)) cardName(entry.title, rules) else CardName(entry.title)
     val key: String = source.id + "|" + entry.url
-    val title: Title = entry.asTitle(Kind.Anime, source.id)
+    val title: Title = entry.asTitle(Kind.Anime, source.id).copy(name = card.name)
+
+    // The season it opens when it stands for a show whose first season did not come.
+    val season: String? get() = card.season
 }
 
 // What one row of discovery is: the popular titles of a source, or titles of one of the genres the library has most.
@@ -65,10 +72,7 @@ internal fun discoverRows(
                 }.map { (name, items) ->
                     FoundRow(
                         FoundKind.Genre(name),
-                        items
-                            .distinctBy {
-                                showOf(it.title.name)
-                            }.take(FoundMax),
+                        oneEachShow(items, { showOf(it.entry.title) }, { it.entry.title }).take(FoundMax),
                     )
                 } +
                 popular
@@ -76,12 +80,10 @@ internal fun discoverRows(
         send(rows)
     }
 
-    fun fresh(source: InstalledSource, entries: List<SourceEntry>?): List<Found> = entries
-        .orEmpty()
-        .filter {
-            it.title.lowercase() !in owned
-        }.distinctBy { showOf(it.title) }
-        .map { Found(source, it) }
+    fun fresh(source: InstalledSource, entries: List<SourceEntry>?): List<Found> {
+        val offered = entries.orEmpty().filter { it.title.lowercase() !in owned }
+        return oneEachShow(offered, { showOf(it.title) }, { it.title }).map { Found(source, it, rules) }
+    }
 
     for (installed in sources.filter { it.enabled && it.kind == Kind.Anime }) {
         launch {

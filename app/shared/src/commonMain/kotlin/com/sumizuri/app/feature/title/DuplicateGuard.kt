@@ -17,10 +17,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.sumizuri.app.core.plainName
+import com.sumizuri.app.data.AppContainer
 import com.sumizuri.app.data.LocalAppContainer
 import com.sumizuri.app.data.backup.missingSourceName
+import com.sumizuri.app.data.library.wholeShowName
 import com.sumizuri.app.data.model.AltNames
 import com.sumizuri.app.data.model.Kind
+import com.sumizuri.app.data.tracker.ShowSeasons
 import com.sumizuri.app.shared.resources.Res
 import com.sumizuri.app.shared.resources.duplicate_add
 import com.sumizuri.app.shared.resources.duplicate_open_hint
@@ -50,6 +53,16 @@ private fun String.keys(): Set<String> {
 
 // Other names in plain form. A site may list a title under another name than the one it was saved with. They are only compared whole, since a part of one says little.
 private fun List<String>.otherKeys(): List<String> = map(::plainName).filter { it.length >= LeastMain }
+
+// The highest season a number at the end of a name is taken for.
+private const val MostSeasons = 30
+
+// The show a name belongs to in plain form, so another season of a show is known.
+private fun String.showKey(): String = plainName(wholeShowName(this, (1..MostSeasons).toList()))
+
+// Whether a title of the library already holds several seasons of its show, so another season adds nothing.
+private suspend fun AppContainer.holdsSeasons(titleId: Long): Boolean =
+    ShowSeasons.of(database.trackerLinks().seasonsOf(titleId)) != null
 
 // Asks before a title joins the library when one of the same name and kind is in it already, and adds it at once when none is. A title can be opened from the question when the page has a way to open one.
 @Composable
@@ -121,11 +134,15 @@ internal fun rememberDuplicateGuard(
         { names, kind, selfId, add ->
             scope.launch {
                 val wanted = names.first().keys() + names.drop(1).otherKeys()
+                val show = names.first().showKey().takeIf { kind == Kind.Anime }
                 val sameNamed = container.database.titles().libraryNames().filter {
                     it.id != selfId &&
                         it.kind == kind.code &&
                         wanted.isNotEmpty() &&
-                        (it.name.keys() + AltNames.namesIn(it.altNames).otherKeys()).any(wanted::contains)
+                        (
+                            (it.name.keys() + AltNames.namesIn(it.altNames).otherKeys()).any(wanted::contains) ||
+                                (show != null && it.name.showKey() == show && container.holdsSeasons(it.id))
+                            )
                 }
                 if (sameNamed.isEmpty()) {
                     add()

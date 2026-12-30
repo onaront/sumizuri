@@ -15,6 +15,7 @@ import com.sumizuri.app.feature.browse.asTitle
 import com.sumizuri.app.feature.comments.CommentsTarget
 import com.sumizuri.app.feature.title.chapter.seasonLookupNames
 import com.sumizuri.app.feature.title.chapter.seasonNumbers
+import com.sumizuri.app.feature.title.chapter.showOfSeasons
 import com.sumizuri.app.source.Source
 import com.sumizuri.app.source.SourceError
 import com.sumizuri.app.source.SourceManager
@@ -203,11 +204,14 @@ class PreviewViewModel(
         seasonLookup?.cancel()
         if (installed.kind != Kind.Anime) return
         val seasons = shown.chapters.map { it.season to it.seasonName }
+        val show = showOfSeasons(entry.title, seasons)
+        // The page is named after the show, as the title will be once it is saved.
+        mutableState.update { it.copy(title = it.title?.copy(name = show)) }
         val names = seasonLookupNames(entry.title, seasons)
         if (names.isEmpty()) return
         seasonLookup = viewModelScope.launch {
             if (!settings.flag(SettingKey.AniListSeasonCovers, true).first()) return@launch
-            val found = covers.posters(entry.title, names, seasonNumbers(seasons), keep = false)
+            val found = covers.posters(show, names, seasonNumbers(seasons), keep = false)
             mutableState.update { it.copy(seasonCovers = found) }
         }
     }
@@ -288,6 +292,7 @@ class PreviewViewModel(
                     volume = chapter.volume,
                     tags = chapter.tags,
                     thumbnailUrl = chapter.thumbnailUrl,
+                    url = chapter.url,
                 )
             }.sortedByDescending { it.number }
     }

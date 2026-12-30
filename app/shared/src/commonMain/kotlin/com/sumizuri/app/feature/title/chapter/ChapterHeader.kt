@@ -53,7 +53,7 @@ import com.sumizuri.app.ui.language.stringResource
 // One line over the chapters: the switch between chapters and volumes, the order as a chip that turns it around, and the language. It wraps on a narrow screen. The buttons for the options, asking the source again and the menu are in the bar at the top. The count is left out, since the page already says it.
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ChapterHeader(state: TitleState, calls: TitleCallbacks) {
+internal fun ChapterHeader(state: TitleState, calls: TitleCallbacks, sorts: Boolean = true) {
     FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -66,10 +66,18 @@ internal fun ChapterHeader(state: TitleState, calls: TitleCallbacks) {
             ChoiceChip(stringResource(Res.string.title_view_volumes), onVolumes) { if (!onVolumes) calls.onSwitchVolumes() }
             Box(Modifier.padding(horizontal = 4.dp).size(width = 1.dp, height = 20.dp).background(MaterialTheme.colorScheme.outlineVariant))
         }
-        SortChip(stringResource(if (state.oldestFirst) Res.string.title_oldest_first else Res.string.title_newest_first), state.oldestFirst, calls.onToggleSort)
-        state.facets.firstOrNull { it.kind == Facet.Language }?.let { LanguageChip(it, state.hidden, calls.onHideFacets) }
+        // The seasons to pick from are always in their order, so there is nothing to turn around until one is open.
+        if (sorts) {
+            SortChip(stringResource(if (state.oldestFirst) Res.string.title_oldest_first else Res.string.title_newest_first), state.oldestFirst, calls.onToggleSort)
+        }
+        languagesOf(state)?.let { LanguageChip(it, state.hidden, calls.onHideFacets) }
     }
 }
+
+private fun languagesOf(state: TitleState): FacetGroup? = state.facets.firstOrNull { it.kind == Facet.Language }
+
+// Whether the line has more to choose than the order.
+internal fun hasListChoice(state: TitleState): Boolean = state.volumeSwitch != null || languagesOf(state) != null
 
 // The languages the chapters come in, as a chip beside the order that keeps one of them or all, like the language switch of a site. The options sheet still picks several.
 @Composable

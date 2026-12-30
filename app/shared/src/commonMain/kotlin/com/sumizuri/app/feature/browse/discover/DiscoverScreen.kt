@@ -269,15 +269,16 @@ private fun DiscoverPage(state: DiscoverState, calls: DiscoverCalls) {
 // Asks for more of the last endless grid as the end of the page comes near.
 @Composable
 private fun EndlessMore(list: LazyListState, slices: List<Slice>, calls: DiscoverCalls) {
-    val key = slices.lastOrNull { it.section.style == SectionStyle.Grid && it.count == null }?.key
-    val latest by rememberUpdatedState(key)
+    val slice = slices.lastOrNull { it.section.style == SectionStyle.Grid && it.count == null }
+    val latest by rememberUpdatedState(slice?.key)
+    val came by rememberUpdatedState(slice?.page?.pages ?: 0)
     LaunchedEffect(list) {
-        // The count is part of what is watched, so a page that is still near its end after more came asks again.
+        // The count and the pages that came are part of what is watched, so a page that is still near its end after more came asks again.
         snapshotFlow {
             val info = list.layoutInfo
             val near = (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - MoreWithin
-            near to info.totalItemsCount
-        }.distinctUntilChanged().collect { (near, _) -> if (near) latest?.let(calls.onMore) }
+            Triple(near, info.totalItemsCount, came)
+        }.distinctUntilChanged().collect { (near) -> if (near) latest?.let(calls.onMore) }
     }
 }
 

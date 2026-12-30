@@ -30,14 +30,16 @@ import androidx.compose.ui.unit.sp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import com.sumizuri.app.data.library.showNameOf
 import com.sumizuri.app.data.model.Kind
 import com.sumizuri.app.data.model.Title
 import com.sumizuri.app.feature.title.ChapterItem
 import com.sumizuri.app.feature.title.TitleState
 import com.sumizuri.app.feature.title.chapter.rememberEpisodeArt
 import com.sumizuri.app.feature.title.chapter.seasonGroups
+import com.sumizuri.app.feature.title.chapter.seasonTags
 import com.sumizuri.app.feature.title.chapter.seasonTitle
+import com.sumizuri.app.feature.title.chapter.showOfSeasons
+import com.sumizuri.app.feature.title.chapter.spotText
 import com.sumizuri.app.feature.tv.library.meltLeftAndDown
 import com.sumizuri.app.feature.tv.library.rememberWideArt
 import com.sumizuri.app.feature.tv.onboarding.firstFocus
@@ -57,7 +59,6 @@ import com.sumizuri.app.ui.kit.cover.focus.focusAlignment
 import com.sumizuri.app.ui.kit.cover.focus.rememberCoverFocus
 import com.sumizuri.app.ui.language.pluralStringResource
 import com.sumizuri.app.ui.language.stringResource
-import com.sumizuri.app.ui.text.numberedUnit
 import com.sumizuri.app.ui.theme.CoverTheme
 import com.sumizuri.app.ui.tv.TvButton
 
@@ -88,7 +89,9 @@ private fun TitleBody(state: TitleState, title: Title, calls: TvTitleCalls) {
     val targetSeason = seasons.firstOrNull { group -> group.chapters.any { it.id == state.target?.id } }?.id
     val withSeasons = seasons.size > 1
     // A source may name a show of many seasons after its last one, so with seasons the heading is the show alone.
-    val heading = if (withSeasons) showNameOf(title.name) else title.name
+    val heading = remember(title.name, state.reading) {
+        showOfSeasons(title.name, state.reading.map { it.season to it.seasonName })
+    }
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     var left by rememberSaveable { mutableStateOf<String?>(null) }
     val open = if (withSeasons) seasons.firstOrNull { it.id == opened } else null
@@ -98,6 +101,7 @@ private fun TitleBody(state: TitleState, title: Title, calls: TvTitleCalls) {
     }
     val episodes = open?.chapters ?: state.reading
     val next = state.reading.firstOrNull { it.id == state.target?.id } ?: state.reading.firstOrNull()
+    val tagOf = remember(state.reading) { seasonTags(state.reading) }
     Box(Modifier.fillMaxSize()) {
         Art(title)
         Column(Modifier.fillMaxSize().padding(top = 36.dp, bottom = 28.dp)) {
@@ -150,7 +154,7 @@ private fun TitleBody(state: TitleState, title: Title, calls: TvTitleCalls) {
                     val resume = state.reading.any { it.read || (it.progress ?: 0f) > 0f }
                     val playText = stringResource(if (resume) Res.string.tv_resume_button else Res.string.tv_play)
                     TvButton(
-                        next?.let { "$playText  ·  ${numberedUnit(Kind.Anime, it.number)}" } ?: playText,
+                        next?.let { "$playText  ·  ${spotText(Kind.Anime, it.number, tagOf(it))}" } ?: playText,
                         { next?.let(calls.onPlay) },
                         Modifier.focusRequester(first),
                     )

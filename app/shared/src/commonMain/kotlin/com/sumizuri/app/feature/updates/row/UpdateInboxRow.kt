@@ -39,7 +39,7 @@ internal fun UpdateInboxRow(
     onClear: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    val below = feedSpanText(item.title.kind, item.numbers, item.name)
+    val below = feedItemText(item, item.name)
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
     val (swell, glow) = rememberFeedHover(hovered, 1.4f)

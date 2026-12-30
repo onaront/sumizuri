@@ -34,8 +34,8 @@ import androidx.compose.ui.unit.dp
 import com.sumizuri.app.data.db.download.DownloadRow
 import com.sumizuri.app.data.db.download.DownloadState
 import com.sumizuri.app.data.download.Retry
+import com.sumizuri.app.data.model.Kind
 import com.sumizuri.app.shared.resources.Res
-import com.sumizuri.app.shared.resources.chapters_count
 import com.sumizuri.app.shared.resources.download_next
 import com.sumizuri.app.shared.resources.download_open_title
 import com.sumizuri.app.shared.resources.download_remove_queue
@@ -46,11 +46,11 @@ import com.sumizuri.app.ui.kit.card.CardPlace
 import com.sumizuri.app.ui.kit.card.cardRow
 import com.sumizuri.app.ui.kit.menu.AppMenu
 import com.sumizuri.app.ui.kit.menu.AppMenuItem
-import com.sumizuri.app.ui.language.pluralStringResource
 import com.sumizuri.app.ui.language.stringResource
 import com.sumizuri.app.ui.motion.AppMotion
 import com.sumizuri.app.ui.motion.motionMs
 import com.sumizuri.app.ui.text.byteSizeText
+import com.sumizuri.app.ui.text.unitCount
 
 // The downloads of one title that are in the same state, in the order they stand.
 internal class DownloadGroup(val titleId: Long, val rows: List<DownloadRow>) {
@@ -173,7 +173,11 @@ private fun GroupHead(
             )
             RowState(single, state, retrying[single.download.chapterId])
         } else {
-            val count = pluralStringResource(Res.plurals.chapters_count, group.rows.size, group.rows.size)
+            val count =
+                unitCount(
+                    Kind.entries.firstOrNull { it.code == group.rows.first().kind } ?: Kind.Manga,
+                    group.rows.size,
+                )
             Quiet(if (state == DownloadState.Done) "$count · ${byteSizeText(group.bytes)}" else count)
             // Why the first of them failed, as the others mostly failed the same way.
             if (state == DownloadState.Failed &&

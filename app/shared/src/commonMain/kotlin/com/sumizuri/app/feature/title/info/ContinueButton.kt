@@ -13,6 +13,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -68,13 +69,13 @@ import com.sumizuri.app.ui.language.stringResource
 import com.sumizuri.app.ui.motion.AppMotion
 import com.sumizuri.app.ui.motion.motionMs
 
-// How far through a title the person is: the chapters read and all of them, each number counted once however many copies it has.
+// How far through a title the person is: the chapters read and all of them, each number of a season counted once however many copies it has.
 private class ReadSoFar(val read: Int, val total: Int) {
     val share: Float get() = if (total == 0) 0f else read.toFloat() / total
 }
 
 private fun readSoFar(chapters: List<ChapterItem>): ReadSoFar {
-    val byNumber = chapters.groupBy { it.number }
+    val byNumber = chapters.groupBy { it.season to it.number }
     return ReadSoFar(byNumber.count { (_, copies) -> copies.any { it.read } }, byNumber.size)
 }
 
@@ -104,7 +105,10 @@ internal fun ContinueButton(
     val lift by animateColorAsState(plateFill(lit = hovered), tween(fast), label = "lift")
     val wash by animateFloatAsState(if (hovered) 0.22f else 0.14f, tween(fast), label = "wash")
     val accent = colors.primary
-    Column(modifier.fillMaxWidth().clip(shape).glassPane(shape)) {
+    BoxWithConstraints(modifier.fillMaxWidth().clip(shape).glassPane(shape)) {
+        // Seasons and names make both lines long, so on a narrow card the chapter to resume goes under the next one.
+        val long = target.season != null || target.name != null || target.otherName != null
+        val stacked = long && target.otherId != null && maxWidth < SideBySide
         Column(
             Modifier
                 .fillMaxWidth()
@@ -125,7 +129,7 @@ internal fun ContinueButton(
                     Text(
                         stringResource(
                             Res.string.title_continue_next,
-                            lock?.name ?: target.name ?: spotText(kind, target.number, target.season),
+                            spotText(kind, target.number, target.season, lock?.name ?: target.name),
                         ),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
@@ -141,34 +145,10 @@ internal fun ContinueButton(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                val otherId = target.otherId
-                val otherNumber = target.otherNumber
-                if (otherId != null && otherNumber != null) {
-                    Box(
-                        Modifier
-                            .clip(MaterialTheme.shapes.small)
-                            .background(softFill())
-                            .clickable { onContinue(otherId) },
-                    ) {
-                        Row(
-                            Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(Icons.Outlined.History, null, Modifier.size(16.dp), tint = colors.primary)
-                            Text(
-                                stringResource(
-                                    Res.string.title_continue_resume,
-                                    target.otherName ?: spotText(kind, otherNumber, target.otherSeason),
-                                ),
-                                Modifier.padding(start = 6.dp),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = colors.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
+                if (!stacked) ResumeChip(target, kind, onContinue)
+            }
+            if (stacked) {
+                ResumeChip(target, kind, onContinue, Modifier.padding(start = 76.dp, end = 12.dp, bottom = 10.dp))
             }
             // The bar of how far the person is, along the foot of the card.
             // It is drawn at each frame without building the card again.
@@ -187,6 +167,38 @@ internal fun ContinueButton(
                 },
             )
         }
+    }
+}
+
+// The width from where the next chapter and the one to resume fit side by side whatever they are called.
+private val SideBySide = 560.dp
+
+// The chapter that was begun or read lately, to go on from there instead. It shows nothing when there is none.
+@Composable
+private fun ResumeChip(target: ContinueTarget, kind: Kind, onContinue: (Long) -> Unit, modifier: Modifier = Modifier) {
+    val id = target.otherId ?: return
+    val number = target.otherNumber ?: return
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier
+            .clip(MaterialTheme.shapes.small)
+            .background(softFill())
+            .clickable { onContinue(id) }
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.History, null, Modifier.size(16.dp), tint = colors.primary)
+        Text(
+            stringResource(
+                Res.string.title_continue_resume,
+                spotText(kind, number, target.otherSeason, target.otherName),
+            ),
+            Modifier.padding(start = 6.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = colors.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

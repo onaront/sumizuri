@@ -1,7 +1,9 @@
 package com.sumizuri.app.feature.title.chapter
 
+import com.sumizuri.app.data.library.isExtras
 import com.sumizuri.app.data.model.ChapterSort
 import com.sumizuri.app.data.model.OrderKey
+import com.sumizuri.app.data.model.SeasonTag
 import com.sumizuri.app.data.model.inLanguage
 import com.sumizuri.app.data.model.languageRead
 import com.sumizuri.app.data.model.readingOrder
@@ -10,9 +12,6 @@ import com.sumizuri.app.feature.title.ChapterItem
 
 // A chapter read this lately still counts as where the reader is.
 private const val RecentMs = 7L * 24 * 60 * 60 * 1000
-
-// The season a chapter is in, for naming it next to its number. Only titles with seasons have one.
-data class SeasonTag(val key: String?, val name: String?, val isFirst: Boolean)
 
 // What the continue button opens, which is always the chapter after the furthest read, in the same language when the source lists several. The other chapter, when there is one, is the chapter that was begun or read lately, to pick up again from.
 data class ContinueTarget(
@@ -34,16 +33,9 @@ fun continueTargetOf(chapters: List<ChapterItem>, now: Long, sort: ChapterSort =
         all.languageRead({ it.read }, { it.season to it.number }) { it.language },
     ) { it.language }
     val tagOf = seasonTags(chapters)
-    val lastRead = ordered.indexOfLast { it.read }
-    // Copies of the furthest read chapter that come after it are passed over, so the next one is a new number.
-    val furthest = if (lastRead <
-        0
-    ) {
-        ordered.first()
-    } else {
-        ordered.drop(lastRead + 1).firstOrNull { !sameSpot(it, ordered[lastRead]) }
-            ?: ordered.last()
-    }
+    // Films and specials come after every season and are watched at any time, so one that was seen does not count as having seen the seasons before it.
+    val (extras, main) = ordered.partition { isExtras(it.season, it.seasonName) }
+    val furthest = afterFurthest(main) ?: extras.firstOrNull { !it.read } ?: ordered.last()
     val recent = begun(all) ?: afterLatestRead(ordered, now)
     if (recent == null ||
         recent.id == furthest.id
@@ -70,10 +62,17 @@ internal fun watchOrder(chapters: List<ChapterItem>, sort: ChapterSort = Chapter
 
 // How to name the season of any chapter of these, or always nothing when the title has no seasons.
 internal fun seasonTags(chapters: List<ChapterItem>): (ChapterItem) -> SeasonTag? {
-    if (chapters.none { it.season != null }) return { null }
+    if (chapters.distinctBy { it.season }.size < 2) return { null }
     val order = seasonOrder(chapters.map { it.season })
     val names = chapters.filter { it.seasonName != null }.associate { it.season to it.seasonName }
     return { chapter -> SeasonTag(chapter.season, names[chapter.season], chapter.season == null && order.noneIsFirst) }
+}
+
+// The chapter after the furthest one that is read, the first one when none is, or null when there is none left. Copies of the furthest one that come after it are passed over, so the next one is a new number.
+private fun afterFurthest(ordered: List<ChapterItem>): ChapterItem? {
+    val last = ordered.indexOfLast { it.read }
+    if (last < 0) return ordered.firstOrNull()
+    return ordered.drop(last + 1).firstOrNull { !sameSpot(it, ordered[last]) }
 }
 
 private fun sameSpot(a: ChapterItem, b: ChapterItem) = a.season == b.season && a.number == b.number
@@ -81,13 +80,12 @@ private fun sameSpot(a: ChapterItem, b: ChapterItem) = a.season == b.season && a
 // The chapter that was begun and not finished, the highest one when there are several.
 private fun begun(ordered: List<ChapterItem>): ChapterItem? = ordered.lastOrNull { !it.read && it.progress != null }
 
-// The chapter after the one read last, when that was within the week.
+// The chapter after the one read last, when that was within the week and there is one.
 private fun afterLatestRead(ordered: List<ChapterItem>, now: Long): ChapterItem? {
     // Chapters marked together share a time, and the furthest of them counts as the one read last.
     val marked = ordered.filter { it.read && it.readAt != null }
     val newest = marked.maxOfOrNull { it.readAt ?: 0 } ?: return null
     val latest = marked.last { it.readAt == newest }
     if (now - (latest.readAt ?: 0) > RecentMs) return null
-    val index = ordered.indexOf(latest)
-    return ordered.getOrNull(index + 1) ?: latest
+    return ordered.getOrNull(ordered.indexOf(latest) + 1)
 }

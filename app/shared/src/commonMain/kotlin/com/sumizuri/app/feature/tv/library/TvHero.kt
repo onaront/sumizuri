@@ -33,6 +33,7 @@ import com.sumizuri.app.data.model.Title
 import com.sumizuri.app.data.model.library.LibraryEntry
 import com.sumizuri.app.feature.library.continueTargetOf
 import com.sumizuri.app.feature.title.chapter.ContinueTarget
+import com.sumizuri.app.feature.title.chapter.spotText
 import com.sumizuri.app.shared.resources.Res
 import com.sumizuri.app.shared.resources.tv_details
 import com.sumizuri.app.shared.resources.tv_episodes_left
@@ -45,7 +46,6 @@ import com.sumizuri.app.ui.kit.cover.focus.focusAlignment
 import com.sumizuri.app.ui.kit.cover.focus.rememberCoverFocus
 import com.sumizuri.app.ui.language.pluralStringResource
 import com.sumizuri.app.ui.language.stringResource
-import com.sumizuri.app.ui.text.numberedUnit
 import com.sumizuri.app.ui.tv.TvButton
 import kotlinx.coroutines.flow.first
 
@@ -114,10 +114,19 @@ internal fun TvHero(item: HeroItem, onPlay: (Long) -> Unit, onDetails: () -> Uni
                 overflow = TextOverflow.Ellipsis,
             )
             val line = if (offered != null) {
-                (offered.entry.genres.take(3) + offered.source.name).joinToString("  ·  ")
+                (
+                    listOfNotNull(
+                        offered.season,
+                    ) + offered.entry.genres.take(3) + offered.source.name
+                    ).joinToString("  ·  ")
             } else {
                 listOfNotNull(
-                    next?.let { stringResource(Res.string.tv_next, it.name ?: numberedUnit(Kind.Anime, it.number)) },
+                    next?.let {
+                        stringResource(
+                            Res.string.tv_next,
+                            spotText(Kind.Anime, it.number, it.season, it.name),
+                        )
+                    },
                     title.unread.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.tv_episodes_left, it, it) },
                 ).joinToString("  ·  ")
             }

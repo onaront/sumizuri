@@ -10,7 +10,11 @@ import com.sumizuri.app.core.plainName
 import com.sumizuri.app.data.LocalAppContainer
 import com.sumizuri.app.data.library.EpisodeStill
 import com.sumizuri.app.data.library.EpisodeStills
-import com.sumizuri.app.data.library.showNameOf
+import com.sumizuri.app.data.library.ShowExtra
+import com.sumizuri.app.data.library.ShowExtras
+import com.sumizuri.app.data.library.extraFor
+import com.sumizuri.app.data.library.extraGroups
+import com.sumizuri.app.data.library.extrasOfGroup
 import com.sumizuri.app.data.model.Kind
 import com.sumizuri.app.data.settings.SettingKey
 import com.sumizuri.app.feature.title.ChapterItem
@@ -30,10 +34,14 @@ internal fun rememberEpisodeArt(state: TitleState): Map<String, EpisodeStill> {
     val title = state.title
     val name = title?.name?.takeIf { on && title.kind == Kind.Anime && state.chapters.isNotEmpty() }
     val seasons = remember(state.chapters) { state.chapters.map { it.season to it.seasonName }.distinct() }
-    val found by produceState(emptyMap<String, List<EpisodeStill>>(), name, seasons) {
-        value = name?.let { lookUpStills(container.episodeStills, it, seasons) }.orEmpty()
+    val found by produceState(EpisodesFound(), name, seasons) {
+        value =
+            name?.let { lookUpEpisodes(container.episodeStills, container.showExtras, it, seasons) } ?: EpisodesFound()
     }
-    val art = remember(state.chapters, found) { episodeArtOf(state.chapters, found) }
+    val art = remember(state.chapters, found) {
+        episodeArtOf(state.chapters, found.stills) +
+            extraArtOf(state.chapters, found)
+    }
     // A title in the library shows what was found for it before at once, also with no connection.
     val savedId = title?.takeIf { name != null && it.inLibrary && !state.preview }?.id
     val before by produceState(emptyMap<String, EpisodeStill>(), savedId) {
@@ -47,14 +55,45 @@ internal fun rememberEpisodeArt(state: TitleState): Map<String, EpisodeStill> {
     return remember(before, art) { if (before.isEmpty()) art else before + art }
 }
 
+// What was found for the episodes of a show: the pictures of each season, and the films and specials for the seasons that hold those.
+private class EpisodesFound(
+    val stills: Map<String, List<EpisodeStill>> = emptyMap(),
+    val show: String = "",
+    val groups: Map<String, String> = emptyMap(),
+    val extras: List<ShowExtra> = emptyList(),
+)
+
 // With seasons, the show is named without a season of its own at the end, so each season is looked up by its own name.
-private suspend fun lookUpStills(
+private suspend fun lookUpEpisodes(
     stills: EpisodeStills,
+    extras: ShowExtras,
     name: String,
     seasons: List<Pair<String?, String?>>,
-): Map<String, List<EpisodeStill>> {
-    val show = if (seasons.map { it.first }.distinct().size > 1) showNameOf(name) else name
-    return stills.stills(show, seasonLookupNames(show, seasons), seasonNumbers(seasons))
+): EpisodesFound {
+    val show = showOfSeasons(name, seasons)
+    val names = seasonLookupNames(name, seasons)
+    val groups = extraGroups(show, names)
+    val real = names - groups.keys
+    return EpisodesFound(
+        stills.stills(show, real, seasonNumbers(seasons)),
+        show,
+        groups,
+        if (groups.isEmpty()) emptyList() else extras.of(show, real.values),
+    )
+}
+
+// The name and the picture of each film and special that is known for sure.
+private fun extraArtOf(chapters: List<ChapterItem>, found: EpisodesFound): Map<String, EpisodeStill> {
+    if (found.extras.isEmpty()) return emptyMap()
+    val art = HashMap<String, EpisodeStill>()
+    for ((key, videos) in chapters.groupBy { it.season }) {
+        val group = extrasOfGroup(found.groups[key] ?: continue, found.extras)
+        for (video in videos) {
+            val extra = extraFor(video.url + " " + video.name.orEmpty(), found.show, group, videos.size) ?: continue
+            art[video.key] = EpisodeStill(null, extra.name, extra.poster ?: extra.wide ?: continue)
+        }
+    }
+    return art
 }
 
 // The pictures found, matched to the episodes season by season.

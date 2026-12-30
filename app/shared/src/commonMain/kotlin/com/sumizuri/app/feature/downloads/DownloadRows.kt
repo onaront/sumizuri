@@ -39,7 +39,9 @@ import com.sumizuri.app.data.db.download.progress
 import com.sumizuri.app.data.download.EpisodeWish
 import com.sumizuri.app.data.download.Retry
 import com.sumizuri.app.data.model.Kind
+import com.sumizuri.app.data.model.seasonTagOf
 import com.sumizuri.app.data.text.nowMillis
+import com.sumizuri.app.feature.title.chapter.spotText
 import com.sumizuri.app.shared.resources.Res
 import com.sumizuri.app.shared.resources.download_cancel
 import com.sumizuri.app.shared.resources.download_delete
@@ -58,7 +60,6 @@ import com.sumizuri.app.ui.language.stringResource
 import com.sumizuri.app.ui.motion.AppMotion
 import com.sumizuri.app.ui.motion.motionMs
 import com.sumizuri.app.ui.text.byteSizeText
-import com.sumizuri.app.ui.text.numberedUnit
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.seconds
 
@@ -204,8 +205,12 @@ internal fun RowState(row: DownloadRow, state: DownloadState, retry: Retry?) {
 private fun minutesTo(at: Long): Int = ((at - nowMillis()) / 60_000L + 1).toInt().coerceAtLeast(1)
 
 @Composable
-internal fun rowName(row: DownloadRow): String = row.chapterName?.takeIf { it.isNotBlank() }
-    ?: numberedUnit(Kind.entries.firstOrNull { it.code == row.kind } ?: Kind.Manga, row.number)
+internal fun rowName(row: DownloadRow): String = spotText(
+    Kind.entries.firstOrNull { it.code == row.kind } ?: Kind.Manga,
+    row.number,
+    seasonTagOf(row.season, row.seasonName),
+    row.chapterName?.takeIf { it.isNotBlank() },
+)
 
 @Composable
 internal fun Quiet(text: String) = Text(

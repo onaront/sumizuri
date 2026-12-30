@@ -36,6 +36,7 @@ import com.sumizuri.app.data.model.library.continueLabel
 import com.sumizuri.app.feature.library.LibraryCalls
 import com.sumizuri.app.feature.library.LibraryState
 import com.sumizuri.app.feature.library.tile.scaled
+import com.sumizuri.app.feature.title.chapter.spotText
 import com.sumizuri.app.shared.resources.Res
 import com.sumizuri.app.shared.resources.display_hide_row
 import com.sumizuri.app.shared.resources.display_see_all
@@ -47,7 +48,6 @@ import com.sumizuri.app.ui.language.stringResource
 import com.sumizuri.app.ui.motion.entrance
 import com.sumizuri.app.ui.motion.feedbackScale
 import com.sumizuri.app.ui.text.displayName
-import com.sumizuri.app.ui.text.numberedUnit
 
 // One part of the top of the library, with its heading, a link to the whole page and a button that hides it.
 @Composable
@@ -179,10 +179,11 @@ internal fun PartCard(item: FeedItem, scale: Float, onOpen: (Long) -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    numberedUnit(item.title.kind, item.number),
+                    spotText(item.title.kind, item.number, item.season),
                     style = MaterialTheme.typography.labelMedium.scaled(scale),
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -211,10 +212,11 @@ private fun PartCell(item: FeedItem, width: Int, scale: Float, onOpen: (Long) ->
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            numberedUnit(item.title.kind, item.number),
+            spotText(item.title.kind, item.number, item.season),
             style = MaterialTheme.typography.labelSmall.scaled(scale),
             color = MaterialTheme.colorScheme.primary,
-            maxLines = 1,
+            maxLines = if (item.season == null) 1 else 2,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -239,10 +241,11 @@ private fun PartLine(item: FeedItem, cover: Int, scale: Float, onOpen: (Long) ->
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                numberedUnit(item.title.kind, item.number),
+                spotText(item.title.kind, item.number, item.season),
                 style = MaterialTheme.typography.labelSmall.scaled(scale),
                 color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

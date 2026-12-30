@@ -1,6 +1,7 @@
 package com.sumizuri.app.data.widget
 
 import com.sumizuri.app.data.AppContainer
+import com.sumizuri.app.data.db.chapter.UpdateRow
 import com.sumizuri.app.data.library.youngestAge
 import com.sumizuri.app.data.model.Kind
 import com.sumizuri.app.data.model.Title
@@ -12,6 +13,8 @@ import com.sumizuri.app.data.text.numberText
 import com.sumizuri.app.shared.resources.Res
 import com.sumizuri.app.shared.resources.chapter_number
 import com.sumizuri.app.shared.resources.episode_number
+import com.sumizuri.app.shared.resources.season_numbered
+import com.sumizuri.app.shared.resources.season_spot
 import com.sumizuri.app.ui.language.getString
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.StringResource
@@ -36,7 +39,7 @@ internal object WidgetReads {
             .mapNotNull { row -> byId[row.titleId]?.takeUnless(gate::hides)?.let { it to row } }
             .take(most)
             .map { (title, row) ->
-                ReadingTitle(title, if (row.number >= 0) numbered(title.kind, row.number) else row.name.orEmpty())
+                ReadingTitle(title, if (row.number >= 0) spot(title.kind, row) else row.name.orEmpty())
             }
     }
 
@@ -46,6 +49,15 @@ internal object WidgetReads {
     suspend fun stats(container: AppContainer): ReadingStats = container.statistics.reading
         .first()
         .stats
+
+    // The chapter of a row by its number, with its season in front when the title has several.
+    private suspend fun spot(kind: Kind, row: UpdateRow): String {
+        val numbered = numbered(kind, row.number)
+        val key = row.season ?: return numbered
+        val season =
+            row.seasonName ?: if (key.toDoubleOrNull() != null) getString(Res.string.season_numbered, key) else key
+        return getString(Res.string.season_spot, season, numbered)
+    }
 
     suspend fun numbered(kind: Kind, number: Double): String =
         getString(if (kind == Kind.Anime) Res.string.episode_number else Res.string.chapter_number, number.numberText())

@@ -37,6 +37,7 @@ import com.sumizuri.app.data.library.KeptCovers
 import com.sumizuri.app.data.library.LibraryRepository
 import com.sumizuri.app.data.library.RuleRepository
 import com.sumizuri.app.data.library.SeasonCovers
+import com.sumizuri.app.data.library.ShowExtras
 import com.sumizuri.app.data.library.StatisticsRepository
 import com.sumizuri.app.data.library.TitlePictures
 import com.sumizuri.app.data.library.coverFolder
@@ -160,7 +161,8 @@ class AppContainer(
     val fillers = FillerMarks(showNumbers)
     val airDates = AirDates(database)
     val onlineSubtitles = OnlineSubtitles(settings)
-    val seasonCovers = SeasonCovers(FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "sumizuri_covers_meta")
+    val showExtras = ShowExtras()
+    val seasonCovers = SeasonCovers(FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "sumizuri_covers_meta", showExtras)
 
     // The other names of titles from AniList.
     val altNames = AltNameLookup(database, library.edits)

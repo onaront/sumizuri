@@ -37,27 +37,33 @@ private const val RecentMs = 5 * 60 * 1000L
 private const val Alike = 0.75
 
 // The covers of the seasons of an anime, found on AniList by the names of the seasons. What is found for a title out of the library is kept five minutes, and for a title in the library on disk until the cache is cleared.
-class SeasonCovers(private val folder: Path) {
+class SeasonCovers(private val folder: Path, private val extras: ShowExtras) {
     private val lock = Mutex()
     private val recent = HashMap<String, Pair<Long, String?>>()
     private var kept: MutableMap<String, String>? = null
     private val file: Path get() = folder / "anilist-season-covers.json"
     private val series = SeriesCovers(folder)
 
-    // The posters of the seasons by their keys. AniList is asked by the names of the seasons first, as it has the best posters of anime, and TVmaze by the number of each season still without one, as it has shows of every kind, live action too.
+    // The posters of the seasons by their keys. AniList is asked by the names of the seasons first, as it has the best posters of anime, and TVmaze by the number of each season still without one, as it has shows of every kind, live action too. The films and specials take the poster of one of their kind.
     suspend fun posters(
         show: String,
         names: Map<String, String>,
         numbers: Map<String, Int>,
         keep: Boolean,
     ): Map<String, String> {
-        val found = covers(names.values, keep)
+        val groups = extraGroups(show, names)
+        val real = names - groups.keys
+        val found = covers(real.values, keep)
         val posters = HashMap<String, String>()
-        names.forEach { (key, name) -> found[name]?.let { posters[key] = it } }
-        val missing = numbers.filterKeys { it !in posters }
-        if (missing.isEmpty()) return posters
-        val tv = series.find(show, keep) ?: return posters
-        missing.forEach { (key, number) -> tv.posters[number]?.let { posters[key] = it } }
+        real.forEach { (key, name) -> found[name]?.let { posters[key] = it } }
+        val missing = numbers.filterKeys { it !in posters && it !in groups }
+        if (missing.isNotEmpty()) {
+            val tv = series.find(show, keep)
+            missing.forEach { (key, number) -> tv?.posters?.get(number)?.let { posters[key] = it } }
+        }
+        if (groups.isNotEmpty()) {
+            posters += extraPosters(groups, extras.of(show, real.values))
+        }
         return posters
     }
 

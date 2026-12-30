@@ -6,12 +6,15 @@ import com.sumizuri.app.data.tracker.obj
 import com.sumizuri.app.data.db.AppDatabase
 import com.sumizuri.app.data.db.setting.SettingEntity
 import com.sumizuri.app.data.library.likeness
+import com.sumizuri.app.data.library.realSeasons
 import com.sumizuri.app.data.library.seasonQueries
 import com.sumizuri.app.data.model.Kind
 import com.sumizuri.app.data.model.Status
 import com.sumizuri.app.data.model.Title
+import com.sumizuri.app.data.model.seasonOrder
 import com.sumizuri.app.data.text.nowMillis
 import com.sumizuri.app.data.tracker.TrackerId
+import com.sumizuri.app.feature.title.chapter.seasonLookupNames
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -115,16 +118,27 @@ class AirDates(private val db: AppDatabase) {
 
     // The show that airs now under each name. One that has ended is passed over, as a long series keeps its name for each season.
     private suspend fun byName(titles: List<Title>): List<Pair<Long, List<AirDay>>?> {
-        val names = titles.map { seasonQueries(it.savedName).firstOrNull() ?: it.savedName }
-        return searchAniList(names, 10, "$Days $AniListNames") { true }.mapIndexed { index, found ->
-            found
-                .map { show -> show to likeness(names[index], aniListNamesOf(show)) }
-                .filter { (show, alike) -> alike >= Alike && daysOf(show).isNotEmpty() }
-                .maxByOrNull { it.second }
-                ?.first
-                ?.let { show -> show.long("id")?.let { it to daysOf(show) } }
-        }
+        val names = titles.map { namesOf(it) }
+        val asked = names.flatten().distinct()
+        val answers = asked.zip(searchAniList(asked, 10, "$Days $AniListNames") { true }).toMap()
+        return names.map { own -> own.firstNotNullOfOrNull { name -> airing(name, answers[name].orEmpty()) } }
     }
+
+    // The names a title is looked up by. A show whose source lists its seasons together airs in its latest one, so that is asked for first.
+    private suspend fun namesOf(title: Title): List<String> {
+        val seasons = db.trackerLinks().seasonsOf(title.id).map { it.season to it.name }
+        val latest = seasonOrder(realSeasons(seasons).keys).keys.lastOrNull()
+        val season = latest?.let { seasonLookupNames(title.savedName, seasons)[it] }
+        return listOfNotNull(season, title.savedName).map { seasonQueries(it).firstOrNull() ?: it }.distinct()
+    }
+
+    // The show found under a name that has days to come, the one most alike to the name.
+    private fun airing(name: String, found: List<JsonObject>): Pair<Long, List<AirDay>>? = found
+        .map { show -> show to likeness(name, aniListNamesOf(show)) }
+        .filter { (show, alike) -> alike >= Alike && daysOf(show).isNotEmpty() }
+        .maxByOrNull { it.second }
+        ?.first
+        ?.let { show -> show.long("id")?.let { it to daysOf(show) } }
 
     private fun daysOf(show: JsonObject): List<AirDay> = show["airingSchedule"].obj()?.get("nodes").list().mapNotNull {
         val day = it.obj() ?: return@mapNotNull null

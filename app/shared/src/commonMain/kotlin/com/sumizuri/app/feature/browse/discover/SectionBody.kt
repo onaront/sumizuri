@@ -145,7 +145,15 @@ internal fun LazyListScope.sectionParts(slice: Slice, page: SectionPage) {
 
         SectionStyle.Row -> item(key = id) {
             val cover = cellOf(page, section).second
-            CoverRow(slice.items, slice.page?.loading == true, state.owned, showSource, cover, page.onOpen) {
+            CoverRow(
+                slice.items,
+                slice.page?.loading == true,
+                state.owned,
+                showSource,
+                cover,
+                page.onOpen,
+                slice.page?.pages ?: 0,
+            ) {
                 if (slice.count == null) slice.key?.let(page.calls.onMore)
             }
         }
@@ -162,7 +170,9 @@ private fun SectionTitle(slice: Slice, page: SectionPage) {
     // The heading comes into sight first, so it asks for the list, and for enough of it for the count the part shows.
     if (key != null) {
         val need = slice.from + (count ?: 1)
-        LaunchedEffect(key, need, slice.page?.picks?.size, slice.page?.loading) { page.calls.onNeed(key, need) }
+        // The pages that came are watched too, as one with nothing new can come and go before the page is drawn again.
+        val came = slice.page
+        LaunchedEffect(key, need, came?.picks?.size, came?.loading, came?.pages) { page.calls.onNeed(key, need) }
     }
     val head = headOf(slice, page.state)
     SectionHead(
