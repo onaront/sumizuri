@@ -16,6 +16,9 @@ import okio.Path.Companion.toPath
 // True on a phone or tablet held in the hands, where swipes, holding to speed up and locking the controls make sense, and false on a computer with a mouse and keys.
 expect val touchPlayer: Boolean
 
+// Whether the player can play louder than the video is, and bring loud and quiet parts together.
+expect val loudPlayer: Boolean
+
 // True where the player takes a playlist kept on the device with its key written in. The player of the iPhone asks keys only of the site.
 expect val keyedPlaylists: Boolean
 

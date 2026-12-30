@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import okio.Path
 
 // What kind of file a chooser offers first. Every kind can still be picked from it.
-enum class FileKind { Any, Subtitles }
+enum class FileKind { Any, Subtitles, Fonts }
 
 // Gives a way to ask the person for a file from their device, of the kind given first. The call opens the chooser, and the path of the file comes to the callback. On a phone the file is copied to the cache first, since the system gives a stream and not a path.
 @Composable

@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -26,6 +27,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
@@ -34,12 +36,14 @@ import com.sumizuri.app.core.quietly
 import com.sumizuri.app.data.text.nowMillis
 import com.sumizuri.app.feature.player.AmbientGlow
 import com.sumizuri.app.feature.player.PlayerPhase
+import com.sumizuri.app.feature.player.PlayerPicture
 import com.sumizuri.app.feature.player.PlayerSession
 import com.sumizuri.app.feature.player.overlay.ActiveMarker
 import com.sumizuri.app.feature.player.overlay.PlayerFailureView
 import com.sumizuri.app.feature.player.overlay.PlayerGestureMath
 import com.sumizuri.app.feature.player.overlay.PlayerLoading
 import com.sumizuri.app.feature.player.overlay.PlayerMarkers
+import com.sumizuri.app.feature.player.overlay.UpNextCard
 import com.sumizuri.app.feature.player.picker.Picker
 import com.sumizuri.app.playback.AspectMode
 import com.sumizuri.app.playback.PlayerEngine
@@ -76,7 +80,7 @@ internal fun TvPlayerScreen(session: PlayerSession, engine: PlayerEngine, onClos
     val hold = remember { HoldCount() }
     val failed = state.phase == PlayerPhase.Failed
     val video = state.current
-    val marker = PlayerMarkers.active(player.positionMs, state.intro, state.outro, player.durationMs)
+    val marker = PlayerMarkers.active(player.positionMs, state.marks, player.durationMs)
     PlayerSystemUi(keepOn = player.playing)
     LaunchedEffect(Unit) { quietly { root.requestFocus() } }
 
@@ -118,9 +122,15 @@ internal fun TvPlayerScreen(session: PlayerSession, engine: PlayerEngine, onClos
     NavigationBackHandler(
         rememberNavigationEventState(NavigationEventInfo.None),
         isBackEnabled =
-        strip != null || controls != TvControls.Hidden,
+        strip != null || controls != TvControls.Hidden || state.upNext != null,
     ) {
-        if (strip != null) strip = null else hide()
+        if (state.upNext != null) {
+            session.upNext.stay()
+        } else if (strip != null) {
+            strip = null
+        } else {
+            hide()
+        }
     }
     LaunchedEffect(controls) { if (controls == TvControls.Episodes) session.reloadEpisodes() }
     // The subtitles rise over the controls while they show.
@@ -158,6 +168,11 @@ internal fun TvPlayerScreen(session: PlayerSession, engine: PlayerEngine, onClos
                         }
                     }
                 }
+                // While the card of the next episode counts down, OK starts it. Back stays.
+                if (state.upNext != null && event.key in listOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)) {
+                    session.upNext.go()
+                    return@onPreviewKeyEvent true
+                }
                 // Any key keeps the controls up a while longer.
                 tick++
                 // While the buttons or a row hold the focus, the keys move it. Otherwise the player takes them, wherever the focus was left.
@@ -192,16 +207,21 @@ internal fun TvPlayerScreen(session: PlayerSession, engine: PlayerEngine, onClos
             .focusRequester(root)
             .focusable(),
     ) {
-        val ambient by engine.ambient.collectAsState()
-        val aspect = prefs.aspect
-        LaunchedEffect(prefs.ambient, aspect) { engine.setAmbient(prefs.ambient && aspect == AspectMode.Fit) }
-        if (prefs.ambient && aspect == AspectMode.Fit) AmbientGlow(ambient, Modifier.fillMaxSize())
-        PlayerSurface(engine, aspect, Modifier.fillMaxSize())
+        PlayerPicture(engine, prefs, prefs.aspect)
         if (failed) {
             PlayerFailureView(state, session, onClose)
             return@Box
         }
         PlayerLoading(state, player, controls = controls != TvControls.Hidden, Modifier.align(Alignment.Center))
+        state.upNext?.let { next ->
+            UpNextCard(
+                next,
+                state.fillers[next.episode.id],
+                session.upNext::go,
+                session.upNext::stay,
+                Modifier.align(Alignment.BottomEnd).padding(48.dp),
+            )
+        }
         // The skip of an intro or an ending shows on its own while the controls are hidden, and OK takes it.
         AnimatedVisibility(
             marker != null && controls == TvControls.Hidden,
@@ -242,11 +262,11 @@ internal fun TvPlayerScreen(session: PlayerSession, engine: PlayerEngine, onClos
                     },
                     onSubtitle = { id ->
                         strip = null
-                        engine.selectSubtitle(id)
+                        session.picks.subtitle(id)
                     },
                     onAudio = { id ->
                         strip = null
-                        engine.selectAudio(id)
+                        session.picks.sound(id)
                     },
                     onVideo = { video ->
                         strip = null
@@ -254,7 +274,7 @@ internal fun TvPlayerScreen(session: PlayerSession, engine: PlayerEngine, onClos
                     },
                     onSpeed = { speed ->
                         strip = null
-                        engine.setSpeed(speed)
+                        session.picks.speed(speed)
                     },
                 ),
             )

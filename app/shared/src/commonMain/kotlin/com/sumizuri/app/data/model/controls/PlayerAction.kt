@@ -5,6 +5,8 @@ import com.sumizuri.app.shared.resources.player_action_close
 import com.sumizuri.app.shared.resources.player_action_controls
 import com.sumizuri.app.shared.resources.player_action_faster
 import com.sumizuri.app.shared.resources.player_action_fit
+import com.sumizuri.app.shared.resources.player_action_frame_back
+import com.sumizuri.app.shared.resources.player_action_frame_on
 import com.sumizuri.app.shared.resources.player_action_fullscreen
 import com.sumizuri.app.shared.resources.player_action_jump_back
 import com.sumizuri.app.shared.resources.player_action_jump_on
@@ -20,6 +22,7 @@ import com.sumizuri.app.shared.resources.player_action_open_audio
 import com.sumizuri.app.shared.resources.player_action_open_episodes
 import com.sumizuri.app.shared.resources.player_action_open_options
 import com.sumizuri.app.shared.resources.player_action_open_quality
+import com.sumizuri.app.shared.resources.player_action_open_sleep
 import com.sumizuri.app.shared.resources.player_action_open_speed
 import com.sumizuri.app.shared.resources.player_action_open_subtitles
 import com.sumizuri.app.shared.resources.player_action_pause
@@ -28,12 +31,18 @@ import com.sumizuri.app.shared.resources.player_action_play_pause
 import com.sumizuri.app.shared.resources.player_action_previous_audio
 import com.sumizuri.app.shared.resources.player_action_previous_episode
 import com.sumizuri.app.shared.resources.player_action_previous_subtitle
+import com.sumizuri.app.shared.resources.player_action_repeat
 import com.sumizuri.app.shared.resources.player_action_restart
 import com.sumizuri.app.shared.resources.player_action_seek_to
 import com.sumizuri.app.shared.resources.player_action_set_speed
 import com.sumizuri.app.shared.resources.player_action_set_volume
 import com.sumizuri.app.shared.resources.player_action_skip_marker
 import com.sumizuri.app.shared.resources.player_action_slower
+import com.sumizuri.app.shared.resources.player_action_snapshot
+import com.sumizuri.app.shared.resources.player_action_sound_earlier
+import com.sumizuri.app.shared.resources.player_action_sound_later
+import com.sumizuri.app.shared.resources.player_action_subtitle_earlier
+import com.sumizuri.app.shared.resources.player_action_subtitle_later
 import com.sumizuri.app.shared.resources.player_action_subtitles
 import com.sumizuri.app.shared.resources.player_action_volume_down
 import com.sumizuri.app.shared.resources.player_action_volume_up
@@ -77,4 +86,13 @@ enum class PlayerAction(val label: StringResource, val group: BindGroup, val val
     OpenSubtitles(Res.string.player_action_open_subtitles, BindGroup.Menus),
     OpenAudio(Res.string.player_action_open_audio, BindGroup.Menus),
     OpenOptions(Res.string.player_action_open_options, BindGroup.Menus),
+    SubtitleLater(Res.string.player_action_subtitle_later, BindGroup.Tracks, BindValues.DelayStep),
+    SubtitleEarlier(Res.string.player_action_subtitle_earlier, BindGroup.Tracks, BindValues.DelayStep),
+    SoundLater(Res.string.player_action_sound_later, BindGroup.Tracks, BindValues.DelayStep),
+    SoundEarlier(Res.string.player_action_sound_earlier, BindGroup.Tracks, BindValues.DelayStep),
+    FrameOn(Res.string.player_action_frame_on, BindGroup.Playback),
+    FrameBack(Res.string.player_action_frame_back, BindGroup.Playback),
+    Snapshot(Res.string.player_action_snapshot, BindGroup.Playback),
+    RepeatPart(Res.string.player_action_repeat, BindGroup.Playback),
+    OpenSleep(Res.string.player_action_open_sleep, BindGroup.Menus),
 }

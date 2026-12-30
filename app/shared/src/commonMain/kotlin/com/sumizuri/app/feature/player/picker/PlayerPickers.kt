@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material.icons.outlined.SubtitlesOff
 import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,8 +29,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.sumizuri.app.data.library.seasonSlices
 import com.sumizuri.app.data.model.Kind
+import com.sumizuri.app.feature.player.EpisodeKind
 import com.sumizuri.app.feature.player.SessionState
 import com.sumizuri.app.feature.player.VideoChoice
+import com.sumizuri.app.feature.player.overlay.kindWord
 import com.sumizuri.app.feature.player.overlay.speedText
 import com.sumizuri.app.feature.title.chapter.seasonTitle
 import com.sumizuri.app.playback.AspectMode
@@ -49,8 +52,11 @@ import com.sumizuri.app.shared.resources.player_server
 import com.sumizuri.app.shared.resources.player_settings_title
 import com.sumizuri.app.shared.resources.player_speed
 import com.sumizuri.app.shared.resources.player_subtitle_load_file
+import com.sumizuri.app.shared.resources.player_subtitle_online
 import com.sumizuri.app.shared.resources.player_subtitles
 import com.sumizuri.app.shared.resources.player_subtitles_off
+import com.sumizuri.app.shared.resources.player_timing_sound
+import com.sumizuri.app.shared.resources.player_timing_subtitles
 import com.sumizuri.app.ui.kit.card.CardPlace
 import com.sumizuri.app.ui.kit.setting.PartTabs
 import com.sumizuri.app.ui.language.stringResource
@@ -144,8 +150,25 @@ internal fun PlayerPicker(
                         calls.onLoadSubtitle,
                     ),
                 )
+                add(
+                    Line(
+                        Icons.Outlined.TravelExplore,
+                        stringResource(Res.string.player_subtitle_online),
+                        { calls.onOpen(Picker.SubtitleSearch) },
+                        opens = true,
+                    ),
+                )
             }
-            PickerPanel(stringResource(Res.string.player_subtitles), calls.onClose) { lines(lines) }
+            PickerPanel(stringResource(Res.string.player_subtitles), calls.onClose) {
+                lines(lines)
+                item {
+                    DelayRow(
+                        stringResource(Res.string.player_timing_subtitles),
+                        engine.subtitleDelayMs,
+                        calls.session.picks::setSubtitleDelay,
+                    )
+                }
+            }
         }
 
         Picker.Audio -> {
@@ -183,7 +206,18 @@ internal fun PlayerPicker(
                     )
                 }
             }
-            PickerPanel(stringResource(Res.string.player_audio), calls.onClose) { lines(lines) }
+            PickerPanel(stringResource(Res.string.player_audio), calls.onClose) {
+                lines(lines)
+                if (calls.session.playing.movesSound) {
+                    item {
+                        DelayRow(
+                            stringResource(Res.string.player_timing_sound),
+                            engine.soundDelayMs,
+                            calls.session.picks::setSoundDelay,
+                        )
+                    }
+                }
+            }
         }
 
         Picker.Episodes -> {
@@ -197,6 +231,7 @@ internal fun PlayerPicker(
             val shown = seasons.getOrNull(open)?.items ?: session.episodes
             val state = key(open) { rememberLazyListState((shown.indexOf(playingNow) - 2).coerceAtLeast(0)) }
             val playingNote = stringResource(Res.string.player_episode_playing)
+            val kinds = EpisodeKind.entries.associateWith { kindWord(it) }
             val watchedNote = stringResource(Res.string.player_episode_watched)
             val lines = shown.map { ep ->
                 val playing = ep == playingNow
@@ -210,13 +245,10 @@ internal fun PlayerPicker(
                     },
                     title = numberedName(Kind.Anime, ep.number, ep.name),
                     onClick = { calls.onEpisode(ep.id) },
-                    subtitle = if (playing) {
-                        playingNote
-                    } else if (ep.read) {
-                        watchedNote
-                    } else {
-                        null
-                    },
+                    subtitle = listOfNotNull(
+                        kinds[session.fillers[ep.id]],
+                        playingNote.takeIf { playing } ?: watchedNote.takeIf { ep.read },
+                    ).joinToString(" · ").ifEmpty { null },
                     selected = playing,
                     key = ep.id,
                 )
@@ -231,29 +263,18 @@ internal fun PlayerPicker(
             PickerPanel(stringResource(Res.string.player_episodes), calls.onClose, state, top = chips) { lines(lines) }
         }
 
-        Picker.Settings -> {
-            // Only what has no button of its own in the island, so nothing is offered twice.
-            val lines = listOf(
-                Line(
-                    Icons.Outlined.AspectRatio,
-                    stringResource(Res.string.player_fit),
-                    calls.onFit,
-                    value = stringResource(aspect.label),
-                    opens = true,
-                ),
-                Line(
-                    Icons.Outlined.Terminal,
-                    stringResource(if (logShown) Res.string.player_log_hide else Res.string.player_log_show),
-                    calls.onToggleLog,
-                ),
-            )
-            PickerPanel(stringResource(Res.string.player_settings_title), calls.onClose) { lines(lines) }
-        }
+        Picker.Settings -> SettingsPicker(aspect, logShown, calls)
+
+        Picker.Sleep -> SleepPicker(calls)
+
+        Picker.Cast -> CastPicker(calls)
+
+        Picker.SubtitleSearch -> SubtitleSearchPicker(session, calls)
     }
 }
 
 // One line of a panel, worked out before the list is drawn so each knows its place in the card.
-private class Line(
+internal class Line(
     val icon: ImageVector,
     val title: String,
     val onClick: () -> Unit,
@@ -265,7 +286,7 @@ private class Line(
 )
 
 // The lines of a panel as the rows of one card.
-private fun LazyListScope.lines(lines: List<Line>) {
+internal fun LazyListScope.lines(lines: List<Line>) {
     itemsIndexed(lines, key = { index, line -> line.key ?: index }) { index, line ->
         PickerRow(
             line.icon,

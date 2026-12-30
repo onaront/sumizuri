@@ -378,16 +378,10 @@ class Downloader(
         }
     }
 
-    // A chapter that stopped before it was whole. Its pages stay for the next try, but not a video, whose parts belong to an address that runs out, nor anything of a chapter that was taken out.
+    // A chapter that stopped before it was whole. What is there of it stays for the next try, unless it was taken out.
     private suspend fun letGo(place: ChapterPlace, state: DownloadState, message: String? = null) {
         val gone = db.downloads().get(place.id) == null
-        if (gone ||
-            place.kind == Kind.Anime
-        ) {
-            files.abandon(place.titleId, place.id)
-        } else {
-            files.stop(place.titleId, place.id)
-        }
+        if (gone) files.abandon(place.titleId, place.id) else files.stop(place.titleId, place.id)
         if (gone) retries.forget(listOf(place.id)) else db.downloads().setState(place.id, state.code, message)
     }
 

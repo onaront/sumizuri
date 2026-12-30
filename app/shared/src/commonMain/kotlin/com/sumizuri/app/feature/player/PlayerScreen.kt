@@ -59,6 +59,7 @@ import com.sumizuri.app.playback.PlayerEngine
 import com.sumizuri.app.playback.PlayerSurface
 import com.sumizuri.app.playback.PlayerSystemUi
 import com.sumizuri.app.playback.PlayingNow
+import com.sumizuri.app.playback.rememberScreenLight
 import com.sumizuri.app.playback.touchPlayer
 import com.sumizuri.app.ui.kit.input.FileKind
 import com.sumizuri.app.ui.kit.input.rememberFilePicker
@@ -110,6 +111,8 @@ internal fun PlayerScreen(session: PlayerSession, engine: PlayerEngine, onClose:
     var logShown by remember(prefs.showLog) { mutableStateOf(prefs.showLog) }
     var aspect by remember(prefs.aspect) { mutableStateOf(prefs.aspect) }
     val focus = remember { FocusRequester() }
+    val light = rememberScreenLight().takeIf { prefs.brightnessSwipe }
+    val saveFrame = rememberFrameSaver(session, engine)
     val failed = state.phase == PlayerPhase.Failed
     val pickSubtitle =
         rememberFilePicker(FileKind.Subtitles) { path -> session.loadSubtitle(path.toString(), path.name) }
@@ -173,7 +176,7 @@ internal fun PlayerScreen(session: PlayerSession, engine: PlayerEngine, onClose:
         seekBy(if (forward) jump else -jump)
         flash = jumpIcon(prefs.doubleTapSeconds, forward) to if (forward) Alignment.CenterEnd else Alignment.CenterStart
     }
-    fun volumeBy(delta: Int) = engine.setVolume((engine.state.value.volume + delta).coerceIn(0, 100))
+    fun volumeBy(delta: Int) = engine.setVolume((engine.state.value.volume + delta).coerceIn(0, prefs.loudest))
     fun volumeTo(percent: Int) = engine.setVolume(percent).also { show() }
     fun playPause() {
         if (engine.state.value.playing) engine.pause() else engine.play()
@@ -182,7 +185,7 @@ internal fun PlayerScreen(session: PlayerSession, engine: PlayerEngine, onClose:
     fun cycleFit() {
         val next = AspectMode.entries[(aspect.ordinal + 1) % AspectMode.entries.size]
         aspect = next
-        session.updatePrefs { it.copy(aspect = next) }
+        session.picks.fit(next)
         show()
     }
     fun doubleTap(share: Float) {
@@ -246,7 +249,7 @@ internal fun PlayerScreen(session: PlayerSession, engine: PlayerEngine, onClose:
             }
         },
         onFit = ::cycleFit,
-        onPreview = engine::thumbnailAt,
+        onPreview = if (prefs.seekPictures) engine::thumbnailAt else null,
         onMini = mini?.let { control -> { control.enter(shape) } },
         onVolume = if (touchPlayer) null else ::volumeTo,
         landscape = rememberLandscapeLock(),
@@ -260,7 +263,7 @@ internal fun PlayerScreen(session: PlayerSession, engine: PlayerEngine, onClose:
         },
         onSpeed = { speed ->
             picker = null
-            engine.setSpeed(speed)
+            session.picks.speed(speed)
         },
         onVideo = { video ->
             picker = null
@@ -268,7 +271,7 @@ internal fun PlayerScreen(session: PlayerSession, engine: PlayerEngine, onClose:
         },
         onSubtitle = { id ->
             picker = null
-            engine.selectSubtitle(id)
+            session.picks.subtitle(id)
         },
         onLoadSubtitle = {
             picker = null
@@ -276,7 +279,7 @@ internal fun PlayerScreen(session: PlayerSession, engine: PlayerEngine, onClose:
         },
         onAudio = { id ->
             picker = null
-            engine.selectAudio(id)
+            session.picks.sound(id)
         },
         onFit = {
             picker = null
@@ -286,6 +289,8 @@ internal fun PlayerScreen(session: PlayerSession, engine: PlayerEngine, onClose:
             picker = null
             logShown = !logShown
         },
+        onSnapshot = saveFrame,
+        session = session,
     )
 
     // The keys and the mouse buttons of the player, as the person bound them, told what the screen can do now.
@@ -297,6 +302,8 @@ internal fun PlayerScreen(session: PlayerSession, engine: PlayerEngine, onClose:
             lock = calls.onLock,
             toggleLog = { logShown = !logShown },
             loadSubtitle = pickSubtitle,
+            snapshot = saveFrame,
+            loudest = prefs.loudest,
             fullscreen = fullscreen?.toggle,
             mini = calls.onMini,
         )
@@ -308,28 +315,11 @@ internal fun PlayerScreen(session: PlayerSession, engine: PlayerEngine, onClose:
             .focusRequester(focus)
             .focusable()
             .playerKeys(keyCalls)
-            .pointerInput(touchPlayer) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        if (touchPlayer) continue
-                        // The wheel sets the volume and a move of the mouse brings the controls back.
-                        val wheel = event.changes
-                            .first()
-                            .scrollDelta.y
-                        if (event.type == PointerEventType.Scroll && picker == null) volumeBy(if (wheel < 0) 5 else -5)
-                        if (event.type == PointerEventType.Move) show()
-                    }
-                }
-            },
+            .playerMouse({ up -> if (picker == null) volumeBy(if (up) 5 else -5) }, ::show),
     ) {
         Box(Modifier.fillMaxSize()) {
-            // The light around the video, only where bars are left around the picture.
-            val ambient by engine.ambient.collectAsState()
             val thumbnail by engine.thumbnail.collectAsState()
-            LaunchedEffect(prefs.ambient, aspect) { engine.setAmbient(prefs.ambient && aspect == AspectMode.Fit) }
-            if (prefs.ambient && aspect == AspectMode.Fit) AmbientGlow(ambient, Modifier.fillMaxSize())
-            PlayerSurface(engine, aspect, Modifier.fillMaxSize())
+            PlayerPicture(engine, prefs, aspect)
             if (locked && !failed) {
                 PlayerLockedOverlay(unlockShown, onTap = { unlockShown = true }, onUnlock = {
                     locked = false
@@ -341,6 +331,8 @@ internal fun PlayerScreen(session: PlayerSession, engine: PlayerEngine, onClose:
                     engine,
                     touch = touchPlayer && prefs.swipeGestures,
                     holdSpeed = prefs.holdSpeed,
+                    loudest = prefs.loudest,
+                    light = light,
                     onTap = if (small) ::playPause else ::toggle,
                     onDoubleTap = if (small) { _ -> mini.exit() } else ::doubleTap,
                 )
@@ -382,7 +374,7 @@ internal fun PlayerScreen(session: PlayerSession, engine: PlayerEngine, onClose:
                         seekBy(prefs.skipSeconds * 1000L)
                         flash = Icons.Rounded.FastForward to Alignment.Center
                         show()
-                    }) { session.nextEpisode() }
+                    }, session)
                     PlayerLoading(state, player, controls = visible && !small, Modifier.align(Alignment.Center))
                 }
             }

@@ -137,7 +137,7 @@ private interface LibC : Library {
 internal class MpvFrameTarget {
     private val size = Memory(8)
     private val stride = Memory(8)
-    private val format = Mpv.text("bgr0")
+    private val format = Mpv.text("rgb0")
 
     // Draws the frame mpv has ready into the memory at the given size, and says whether it did.
     fun render(mpv: MpvApi, context: Pointer, memory: Memory, width: Int, height: Int): Boolean {

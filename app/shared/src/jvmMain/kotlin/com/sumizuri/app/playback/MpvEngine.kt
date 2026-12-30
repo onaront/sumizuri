@@ -1,8 +1,7 @@
 package com.sumizuri.app.playback
 
-import androidx.compose.runtime.mutableStateOf
 import com.sumizuri.app.core.log.AppLog
-import com.sun.jna.Memory
+import com.sumizuri.app.data.model.player.Sharpness
 import com.sun.jna.Native
 import com.sun.jna.Pointer
 import com.sun.jna.ptr.PointerByReference
@@ -15,24 +14,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.jetbrains.skia.ColorAlphaType
-import org.jetbrains.skia.ColorType
-import org.jetbrains.skia.Image
-import org.jetbrains.skia.ImageInfo
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.Locale
-import java.util.concurrent.ConcurrentLinkedDeque
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlin.concurrent.read
 import kotlin.concurrent.thread
 import kotlin.concurrent.write
-
-// The widest frame drawn. A bigger video is drawn smaller, as every frame is drawn by the processor.
-private const val WidestFrame = 1920
-
-// How many frames may wait for the screen before no more are made.
-private const val MostWaiting = 3
 
 // How often the place, the length and the waiting are read while a video plays, in seconds.
 private const val LookEvery = 0.25
@@ -42,9 +32,12 @@ class MpvEngine(style: SubtitleStyle = SubtitleStyle()) : PlayerEngine {
     private val mutable = MutableStateFlow(PlayerState())
     override val state: StateFlow<PlayerState> = mutable
 
-    // The newest frame, which the surface draws, and whether it lights the bars around the picture with a soft copy of it.
-    val frame = mutableStateOf<Image?>(null)
+    val picture = MpvPicture()
+
+    // Whether the picture lights the bars around it with a soft copy of itself, and how sharp it is drawn.
     val lit = MutableStateFlow(false)
+    val sharpness = MutableStateFlow(Sharpness.Off)
+
     override fun setAmbient(on: Boolean) {
         lit.value = on
     }
@@ -84,15 +77,6 @@ class MpvEngine(style: SubtitleStyle = SubtitleStyle()) : PlayerEngine {
     // What the log of mpv said about the video now playing, so a failure can say why it came.
     private val signs = LogSigns()
     private var lastMedia: PlayerMedia? = null
-
-    // The frames made and not yet passed by the screen, the oldest first. The screen frees the ones before the frame it drew, on its own thread, so no frame is freed while it is drawn.
-    private val made = ConcurrentLinkedDeque<Image>()
-    private var bytes = ByteArray(0)
-    private var buffer: Memory? = null
-
-    @Volatile private var videoWidth = 0
-
-    @Volatile private var videoHeight = 0
 
     private val ready: Job = scope.launch {
         val found = MpvLibrary.api()
@@ -157,7 +141,7 @@ class MpvEngine(style: SubtitleStyle = SubtitleStyle()) : PlayerEngine {
             mpv.mpv_set_property_string(here, "pause", if (play) "no" else "yes")
             val now = mutable.value
             mpv.mpv_set_property_string(here, "speed", String.format(Locale.ROOT, "%.2f", now.speed))
-            mpv.mpv_set_property_string(here, "volume", now.volume.coerceIn(0, 200).toString())
+            mpv.mpv_set_property_string(here, "volume", now.volume.coerceIn(0, MostLoud).toString())
             mpv.mpv_set_property_string(here, "force-media-title", media.title.orEmpty())
             mpv.useLavfOptions(here, media.url)
             mpv.command(here, "loadfile", media.url, "replace")
@@ -183,7 +167,7 @@ class MpvEngine(style: SubtitleStyle = SubtitleStyle()) : PlayerEngine {
 
     override fun setVolume(percent: Int) {
         mutable.update { it.copy(volume = percent) }
-        withMpv { mpv, here -> mpv.mpv_set_property_string(here, "volume", percent.coerceIn(0, 200).toString()) }
+        withMpv { mpv, here -> mpv.mpv_set_property_string(here, "volume", percent.coerceIn(0, MostLoud).toString()) }
     }
 
     override fun selectSubtitle(id: String?) {
@@ -194,6 +178,42 @@ class MpvEngine(style: SubtitleStyle = SubtitleStyle()) : PlayerEngine {
     override fun selectAudio(id: String) {
         mutable.update { it.copy(audio = id) }
         withMpv { mpv, here -> mpv.mpv_set_property_string(here, "aid", id) }
+    }
+
+    override fun setSubtitleDelay(ms: Long) {
+        mutable.update { it.copy(subtitleDelayMs = ms) }
+        withMpv { mpv, here -> mpv.mpv_set_property_string(here, "sub-delay", seconds(ms)) }
+    }
+
+    override fun setSoundDelay(ms: Long) {
+        mutable.update { it.copy(soundDelayMs = ms) }
+        withMpv { mpv, here -> mpv.mpv_set_property_string(here, "audio-delay", seconds(ms)) }
+    }
+
+    override fun setTuning(tuning: PlayerTuning) {
+        picture.widest = tuning.widest
+        sharpness.value = tuning.sharpness
+        withMpv { mpv, here ->
+            for ((name, value) in tuningOptions(tuning)) mpv.mpv_set_property_string(here, name, value)
+        }
+    }
+
+    override fun stepFrame(forward: Boolean) =
+        withMpv { mpv, here -> mpv.command(here, if (forward) "frame-step" else "frame-back-step") }
+
+    // mpv writes the picture in its full size with the subtitles on it.
+    override suspend fun snapshot(): ByteArray? = withContext(Dispatchers.IO) {
+        val file = File.createTempFile("sumizuri-frame", ".png")
+        try {
+            using.read {
+                val mpv = api
+                val here = handle
+                if (mpv != null && here != null) mpv.command(here, "screenshot-to-file", file.path, "subtitles")
+            }
+            file.readBytes().takeIf { it.isNotEmpty() }
+        } finally {
+            file.delete()
+        }
     }
 
     // mpv changes the look of its subtitles while it plays.
@@ -207,8 +227,7 @@ class MpvEngine(style: SubtitleStyle = SubtitleStyle()) : PlayerEngine {
     override fun setSubtitleLift(share: Float) {
         if (lifted == share) return
         lifted = share
-        val margin = subtitleMargin(subtitleStyle, lifted)
-        withMpv { mpv, here -> mpv.mpv_set_property_string(here, "sub-margin-y", margin) }
+        withMpv { mpv, here -> mpv.mpv_set_property_string(here, "sub-pos", subtitlePlace(share)) }
     }
 
     // Lets mpv go away from the screen, since it waits for what it plays to stop.
@@ -236,9 +255,7 @@ class MpvEngine(style: SubtitleStyle = SubtitleStyle()) : PlayerEngine {
                 mpv.mpv_terminate_destroy(here)
             }
         }
-        frame.value = null
-        // The screen may still be drawing one of these, so they are not freed here. The garbage collector frees each once nothing holds it.
-        made.clear()
+        picture.clear()
     }
 
     // Runs a change on mpv away from the screen once it is ready, or not at all when it never became ready.
@@ -263,9 +280,9 @@ class MpvEngine(style: SubtitleStyle = SubtitleStyle()) : PlayerEngine {
                 Mpv.EventFileLoaded -> loaded(mpv, here)
 
                 Mpv.EventVideoReconfig -> {
-                    videoWidth = mpv.number(here, "dwidth")?.toInt() ?: 0
-                    videoHeight = mpv.number(here, "dheight")?.toInt() ?: 0
-                    mutable.update { it.copy(videoWidth = videoWidth, videoHeight = videoHeight) }
+                    picture.width = mpv.number(here, "dwidth")?.toInt() ?: 0
+                    picture.height = mpv.number(here, "dheight")?.toInt() ?: 0
+                    mutable.update { it.copy(videoWidth = picture.width, videoHeight = picture.height) }
                 }
 
                 Mpv.EventPlaybackRestart -> mutable.update { it.copy(buffering = false) }
@@ -312,6 +329,15 @@ class MpvEngine(style: SubtitleStyle = SubtitleStyle()) : PlayerEngine {
             track.url?.let { url -> mpv.command(here, "sub-add", url, "auto", track.label, track.language.orEmpty()) }
         }
         pending = emptyList()
+        // The other sounds of the source are added away from this thread, as each is looked at before it is taken.
+        val media = lastMedia
+        for (sound in media?.audios.orEmpty()) {
+            val url = sound.url ?: continue
+            withMpv { _, _ ->
+                if (lastMedia !== media) return@withMpv
+                mpv.command(here, "audio-add", soundPath(url), "auto", sound.label, sound.language.orEmpty())
+            }
+        }
         mutable.update { it.copy(ready = true, ended = false) }
         readTracks(mpv, here)
     }
@@ -351,48 +377,14 @@ class MpvEngine(style: SubtitleStyle = SubtitleStyle()) : PlayerEngine {
         }
     }
 
-    // Draws each frame mpv has ready into memory and makes an image of it for the screen.
+    // Draws each frame once mpv has it ready.
     private fun draw(mpv: MpvApi, context: Pointer) {
-        val target = MpvFrameTarget()
         while (alive) {
             frames.tryAcquire(200, TimeUnit.MILLISECONDS)
             synchronized(update) {
                 if (!alive) return
-                if (mpv.mpv_render_context_update(context) and Mpv.UpdateFrame == 0L) return@synchronized
-                val sourceWidth = videoWidth
-                val sourceHeight = videoHeight
-                if (sourceWidth <= 0 || sourceHeight <= 0) return@synchronized
-                val width = sourceWidth.coerceAtMost(WidestFrame)
-                val height = (sourceHeight.toLong() * width / sourceWidth).toInt().coerceAtLeast(1)
-                val rowBytes = width * 4L
-                val memory =
-                    buffer?.takeIf { it.size() == rowBytes * height } ?: Memory(rowBytes * height).also { buffer = it }
-                if (target.render(mpv, context, memory, width, height)) show(memory, width, height)
+                if (mpv.mpv_render_context_update(context) and Mpv.UpdateFrame != 0L) picture.draw(mpv, context)
             }
         }
-    }
-
-    // Makes an image of the frame mpv drew. The earlier of the two images kept is freed. Called by the screen once it has drawn a frame: every frame made before it is freed.
-    fun drawn(image: Image) {
-        while (true) {
-            val oldest = made.peekFirst() ?: return
-            if (oldest === image) return
-            made.pollFirst()?.close()
-        }
-    }
-
-    private fun show(memory: Memory, width: Int, height: Int) {
-        // A screen that has fallen behind, or is out of sight, gets no more frames until it catches up.
-        if (made.size >= MostWaiting) return
-        val count = width * height * 4
-        if (bytes.size != count) bytes = ByteArray(count)
-        memory.read(0, bytes, 0, count)
-        val image = Image.makeRaster(
-            ImageInfo(width, height, ColorType.BGRA_8888, ColorAlphaType.OPAQUE),
-            bytes,
-            width * 4,
-        )
-        made.addLast(image)
-        frame.value = image
     }
 }

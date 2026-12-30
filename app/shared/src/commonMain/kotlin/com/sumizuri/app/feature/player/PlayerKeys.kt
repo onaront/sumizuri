@@ -1,5 +1,6 @@
 package com.sumizuri.app.feature.player
 
+import kotlin.math.roundToLong
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -41,6 +42,8 @@ internal class PlayerKeyScreen(
     val lock: () -> Unit,
     val toggleLog: () -> Unit,
     val loadSubtitle: () -> Unit,
+    val snapshot: () -> Unit,
+    val loudest: Int,
     // Full screen and the small player, where the window has them.
     val fullscreen: (() -> Unit)?,
     val mini: (() -> Unit)?,
@@ -82,7 +85,7 @@ internal class PlayerKeyCalls(val engine: PlayerEngine, val session: PlayerSessi
             PlayerAction.SkipMarker -> return skipMarker()
             PlayerAction.VolumeUp -> volumeBy(amount.roundToInt())
             PlayerAction.VolumeDown -> volumeBy(-amount.roundToInt())
-            PlayerAction.SetVolume -> engine.setVolume(amount.roundToInt().coerceIn(0, 100)).also { show() }
+            PlayerAction.SetVolume -> engine.setVolume(amount.roundToInt().coerceIn(0, loudest)).also { show() }
             PlayerAction.Mute -> engine.setVolume(if (now.volume > 0) 0 else 100)
             PlayerAction.Faster -> speed(now.speed + amount)
             PlayerAction.Slower -> speed(now.speed - amount)
@@ -108,6 +111,15 @@ internal class PlayerKeyCalls(val engine: PlayerEngine, val session: PlayerSessi
             PlayerAction.OpenSubtitles -> open(Picker.Subtitles)
             PlayerAction.OpenAudio -> open(Picker.Audio)
             PlayerAction.OpenOptions -> open(Picker.Settings)
+            PlayerAction.SubtitleLater -> session.picks.subtitleDelay((amount * 1000).roundToLong()).also { show() }
+            PlayerAction.SubtitleEarlier -> session.picks.subtitleDelay(-(amount * 1000).roundToLong()).also { show() }
+            PlayerAction.SoundLater -> session.picks.soundDelay((amount * 1000).roundToLong()).also { show() }
+            PlayerAction.SoundEarlier -> session.picks.soundDelay(-(amount * 1000).roundToLong()).also { show() }
+            PlayerAction.FrameOn -> engine.stepFrame(true)
+            PlayerAction.FrameBack -> engine.stepFrame(false)
+            PlayerAction.Snapshot -> snapshot()
+            PlayerAction.RepeatPart -> session.tools.markRepeat().also { show() }
+            PlayerAction.OpenSleep -> open(Picker.Sleep)
         }
         return true
     }
@@ -116,13 +128,13 @@ internal class PlayerKeyCalls(val engine: PlayerEngine, val session: PlayerSessi
     private fun PlayerKeyScreen.skipMarker(): Boolean {
         val now = engine.state.value
         val at = session.state.value
-        val marker = PlayerMarkers.active(now.positionMs, at.intro, at.outro, now.durationMs) ?: return false
+        val marker = PlayerMarkers.active(now.positionMs, at.marks, now.durationMs) ?: return false
         onMarker(marker)
         return true
     }
 
     private fun PlayerKeyScreen.speed(to: Float) {
-        engine.setSpeed(((to * 100).roundToInt() / 100f).coerceIn(SlowestSpeed, FastestSpeed))
+        session.picks.speed(((to * 100).roundToInt() / 100f).coerceIn(SlowestSpeed, FastestSpeed))
         show()
     }
 
@@ -131,12 +143,12 @@ internal class PlayerKeyCalls(val engine: PlayerEngine, val session: PlayerSessi
         val on = now.subtitle
         if (on != null) {
             lastSubtitle = on
-            engine.selectSubtitle(null)
+            session.picks.subtitle(null)
         } else {
             val pick =
                 lastSubtitle?.takeIf { id -> now.subtitles.any { it.id == id } } ?: now.subtitles.firstOrNull()?.id
                     ?: return false
-            engine.selectSubtitle(pick)
+            session.picks.subtitle(pick)
         }
         show()
         return true
@@ -148,7 +160,7 @@ internal class PlayerKeyCalls(val engine: PlayerEngine, val session: PlayerSessi
         val ids = listOf<String?>(null) + now.subtitles.map { it.id }
         if (ids.size < 2) return false
         val at = ids.indexOf(now.subtitle).coerceAtLeast(0)
-        engine.selectSubtitle(ids[(at + if (forward) 1 else ids.size - 1) % ids.size])
+        session.picks.subtitle(ids[(at + if (forward) 1 else ids.size - 1) % ids.size])
         show()
         return true
     }
@@ -157,7 +169,7 @@ internal class PlayerKeyCalls(val engine: PlayerEngine, val session: PlayerSessi
         val now = engine.state.value
         if (now.audios.size < 2) return false
         val at = now.audios.indexOfFirst { it.id == now.audio }.coerceAtLeast(0)
-        engine.selectAudio(now.audios[(at + if (forward) 1 else now.audios.size - 1) % now.audios.size].id)
+        session.picks.sound(now.audios[(at + if (forward) 1 else now.audios.size - 1) % now.audios.size].id)
         show()
         return true
     }

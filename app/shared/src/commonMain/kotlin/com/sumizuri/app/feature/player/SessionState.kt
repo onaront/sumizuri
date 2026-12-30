@@ -2,8 +2,8 @@ package com.sumizuri.app.feature.player
 
 import com.sumizuri.app.data.elsewhere.ElsewhereState
 import com.sumizuri.app.data.model.player.PlayerPrefs
+import com.sumizuri.app.feature.player.overlay.Marks
 import com.sumizuri.app.source.model.SourceVideo
-import com.sumizuri.app.source.model.TimeRange
 import org.jetbrains.compose.resources.StringResource
 
 // Where the session is: asking for the videos and opening one, playing, or stopped by a failure.
@@ -31,6 +31,12 @@ class EpisodeRef(
     val seasonName: String? = null,
 )
 
+// An episode that is no part of the story: one made up for the show, or one that only shows again what came before.
+enum class EpisodeKind { Filler, Recap }
+
+// The card of the next episode: which one, and the seconds left until it starts.
+class UpNext(val episode: EpisodeRef, val left: Int)
+
 // What the screen of the player reads from the session: the phase, the episodes with the one that plays, the videos with the one that plays, and the choices of the person.
 data class SessionState(
     val phase: PlayerPhase = PlayerPhase.Loading,
@@ -43,9 +49,12 @@ data class SessionState(
     val prefs: PlayerPrefs = PlayerPrefs(),
     // Whether the episode is looked for or played from another source than its own.
     val elsewhere: ElsewhereState = ElsewhereState(),
-    // Where the opening and the ending are, once that is known.
-    val intro: TimeRange? = null,
-    val outro: TimeRange? = null,
+    // Where the recap, the opening and the ending are, once that is known.
+    val marks: Marks = Marks(),
+    // The episodes that are fillers or recaps, by their id, once that is known.
+    val fillers: Map<Long, EpisodeKind> = emptyMap(),
+    // The episode about to start by itself, while its card counts down.
+    val upNext: UpNext? = null,
 ) {
     val episode: EpisodeRef? get() = episodes.getOrNull(index)
 
@@ -55,6 +64,13 @@ data class SessionState(
         return listOfNotNull(titleName.takeIf(String::isNotBlank), part).joinToString(" - ").ifEmpty { null }
     }
     val hasNext: Boolean get() = index < episodes.size - 1
+
+    // The episode that starts by itself after this one. Fillers are passed over when the person wants that, unless nothing else is left.
+    val following: EpisodeRef? get() {
+        val after = episodes.drop(index + 1)
+        if (!prefs.passFillers) return after.firstOrNull()
+        return after.firstOrNull { it.id !in fillers } ?: after.firstOrNull()
+    }
     val hasPrevious: Boolean get() = index > 0
     val hasAnotherVideo: Boolean get() = videos.indexOf(current) + 1 in 1 until videos.size
 
@@ -65,7 +81,7 @@ data class SessionState(
         videos = emptyList(),
         current = null,
         elsewhere = elsewhere,
-        intro = null,
-        outro = null,
+        marks = Marks(),
+        upNext = null,
     )
 }

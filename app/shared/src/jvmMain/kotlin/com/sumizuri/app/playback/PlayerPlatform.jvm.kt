@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.skiaCanvas
+import com.sumizuri.app.data.model.player.Sharpness
 import org.jetbrains.skia.FilterMipmap
 import org.jetbrains.skia.FilterMode
 import org.jetbrains.skia.FilterTileMode
@@ -22,6 +23,8 @@ import org.jetbrains.skia.Paint
 import org.jetbrains.skia.Rect
 
 actual val touchPlayer: Boolean = false
+
+actual val loudPlayer: Boolean = true
 
 actual val keyedPlaylists: Boolean = true
 
@@ -53,10 +56,11 @@ actual fun rememberPlayerEngine(style: SubtitleStyle): PlayerEngine {
 actual fun PlayerSurface(engine: PlayerEngine, aspect: AspectMode, modifier: Modifier) {
     val mpv = engine as? MpvEngine ?: return
     val lit by mpv.lit.collectAsState()
+    val sharpness by mpv.sharpness.collectAsState()
     val soft =
         remember { Paint().apply { imageFilter = ImageFilter.makeBlur(BlurSigma, BlurSigma, FilterTileMode.CLAMP) } }
     Canvas(modifier.background(Color.Black)) {
-        val image = mpv.frame.value ?: return@Canvas
+        val image = mpv.picture.frame.value ?: return@Canvas
         val picture = image.width.toFloat() / image.height
         val space = size.width / size.height
         // The part of the picture shown and the part of the space it is drawn in, by how the picture fills the space.
@@ -77,6 +81,7 @@ actual fun PlayerSurface(engine: PlayerEngine, aspect: AspectMode, modifier: Mod
 
             AspectMode.Stretch -> Unit
         }
+        mpv.picture.space = (target.width * image.width / source.width).toInt()
         // The bars show the picture itself, grown to fill the space, blurred and darkened, so they glow in the colors of the scene.
         if (lit && (target.width < size.width - 1 || target.height < size.height - 1)) {
             val grow = maxOf(size.width / image.width, size.height / image.height)
@@ -92,20 +97,22 @@ actual fun PlayerSurface(engine: PlayerEngine, aspect: AspectMode, modifier: Mod
                 )
             }
             drawRect(Color.Black.copy(alpha = BackdropDim))
-            // The frames of mpv leave their alpha byte empty, so the place of the picture is cleared first or the glow under it shows through and brightens it.
-            drawRect(Color.Black, Offset(target.left, target.top), Size(target.width, target.height))
         }
         drawIntoCanvas { canvas ->
-            canvas.skiaCanvas.drawImageRect(
-                image,
-                source,
-                target,
-                FilterMipmap(FilterMode.LINEAR, MipmapMode.NONE),
-                null,
-                true,
-            )
+            if (sharpness == Sharpness.Off) {
+                canvas.skiaCanvas.drawImageRect(
+                    image,
+                    source,
+                    target,
+                    FilterMipmap(FilterMode.LINEAR, MipmapMode.NONE),
+                    null,
+                    true,
+                )
+            } else {
+                sharpPaint(image, source, target, sharpness).use { canvas.skiaCanvas.drawRect(target, it) }
+            }
         }
         // The frames before this one are freed now, on the thread that draws, as none of them is drawn again.
-        mpv.drawn(image)
+        mpv.picture.drawn(image)
     }
 }

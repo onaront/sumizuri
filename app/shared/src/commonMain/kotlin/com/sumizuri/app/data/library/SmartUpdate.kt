@@ -1,5 +1,6 @@
 package com.sumizuri.app.data.library
 
+import com.sumizuri.app.data.anilist.AirDay
 import com.sumizuri.app.data.model.Title
 
 // How many of the newest chapters of a title the schedule is worked out from.
@@ -60,10 +61,33 @@ fun nextReleases(releases: Map<Long, List<Long>>, now: Long): Map<Long, Long> = 
 }
 
 // A title of the library and the day its next chapter is expected.
-data class UpcomingTitle(val title: Title, val at: Long)
+// With an episode the day is the one it airs on, and a guess otherwise.
+data class UpcomingTitle(val title: Title, val at: Long, val episode: Int? = null)
 
 // What the calendar of releases shows for a title: the days its newest chapters came out, and when its next ones are expected, which is the day of its last chapter and the usual gap after it. A title with no rhythm, or one resting, has no expected days.
-class ReleasePlan(val title: Title, val past: List<Long>, val last: Long?, val gap: Long?)
+// The episodes that air are known by their day, and then nothing is guessed.
+class ReleasePlan(
+    val title: Title,
+    val past: List<Long>,
+    val last: Long?,
+    val gap: Long?,
+    val airs: List<AirDay> = emptyList(),
+)
+
+// The plans with the days episodes air in place of the guesses, for the titles they are known of.
+fun List<ReleasePlan>.withAirDays(titles: List<Title>, airs: Map<Long, List<AirDay>>): List<ReleasePlan> {
+    val planned = associateBy { it.title.id }
+    val aired = titles.mapNotNull { title ->
+        airs[title.id]?.let { ReleasePlan(title, planned[title.id]?.past.orEmpty(), null, null, it) }
+    }
+    return filter { it.title.id !in airs } + aired
+}
+
+// The same for the list of what comes next.
+fun List<UpcomingTitle>.withNextEpisodes(titles: List<Title>, airs: Map<Long, List<AirDay>>): List<UpcomingTitle> {
+    val aired = titles.mapNotNull { title -> airs[title.id]?.first()?.let { UpcomingTitle(title, it.at, it.episode) } }
+    return (filter { it.title.id !in airs } + aired).sortedBy { it.at }
+}
 
 fun releasePlans(titles: List<Title>, releases: Map<Long, List<Long>>, now: Long): List<ReleasePlan> =
     titles.mapNotNull { title ->

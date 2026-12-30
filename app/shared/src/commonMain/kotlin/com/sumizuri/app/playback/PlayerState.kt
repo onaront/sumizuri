@@ -20,6 +20,9 @@ data class PlayerState(
     val audios: List<PlayerTrack> = emptyList(),
     val subtitle: String? = null,
     val audio: String? = null,
+    // How many milliseconds later the subtitles and the sound come than the video says.
+    val subtitleDelayMs: Long = 0,
+    val soundDelayMs: Long = 0,
     val problem: PlayerProblem? = null,
     val message: String? = null,
 )

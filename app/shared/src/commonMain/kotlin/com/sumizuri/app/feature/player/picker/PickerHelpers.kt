@@ -3,6 +3,7 @@ package com.sumizuri.app.feature.player.picker
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.runtime.Composable
+import com.sumizuri.app.feature.player.PlayerSession
 import com.sumizuri.app.playback.PlayerState
 import com.sumizuri.app.playback.PlayerTrack
 import com.sumizuri.app.shared.resources.Res
@@ -30,7 +31,7 @@ internal fun hasAnyAudio(engine: PlayerState, video: SourceVideo?): Boolean =
     engine.audios.isNotEmpty() || video?.audioTracks?.isNotEmpty() == true
 
 // The choices the player opens in a panel.
-internal enum class Picker { Episodes, Speed, Quality, Subtitles, Audio, Settings }
+internal enum class Picker { Episodes, Speed, Quality, Subtitles, Audio, Settings, Sleep, Cast, SubtitleSearch }
 
 // What the choices can do, given by the screen. Each closes the panel first.
 internal class PickerCalls(
@@ -44,4 +45,7 @@ internal class PickerCalls(
     val onAudio: (String) -> Unit,
     val onFit: () -> Unit,
     val onToggleLog: () -> Unit,
+    val onSnapshot: () -> Unit,
+    // The session, for the choices that stay open while they change something.
+    val session: PlayerSession,
 )

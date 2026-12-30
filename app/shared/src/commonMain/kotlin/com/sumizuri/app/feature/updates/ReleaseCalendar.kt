@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sumizuri.app.data.anilist.AirDay
 import com.sumizuri.app.data.library.ReleasePlan
 import com.sumizuri.app.data.model.Title
 import com.sumizuri.app.data.text.CivilDate
@@ -44,6 +45,7 @@ import com.sumizuri.app.data.text.nowMillis
 import com.sumizuri.app.data.text.weekdayName
 import com.sumizuri.app.data.text.weekdayOf
 import com.sumizuri.app.shared.resources.Res
+import com.sumizuri.app.shared.resources.calendar_airs
 import com.sumizuri.app.shared.resources.calendar_came_out
 import com.sumizuri.app.shared.resources.calendar_expected
 import com.sumizuri.app.shared.resources.calendar_nothing
@@ -57,7 +59,7 @@ private const val DayMs = 86_400_000L
 private const val CoversInDay = 2
 
 // What happens on one day for one title: a chapter came out, or one is expected.
-private class DayItem(val title: Title, val expected: Boolean)
+private class DayItem(val title: Title, val expected: Boolean, val airs: AirDay? = null)
 
 // A month of releases: the days chapters of the library came out and the days the next ones are expected, by the rhythm of each title. A tap on a day lists its titles under the month.
 @Composable
@@ -128,6 +130,10 @@ private fun daysOf(
         for (day in plan.past.map(::dayOf).distinct()) {
             if (day in start until end) found.getOrPut(day) { mutableListOf() } += DayItem(plan.title, false)
         }
+        for (air in plan.airs) {
+            val day = dayOf(air.at)
+            if (day in start until end) found.getOrPut(day) { mutableListOf() } += DayItem(plan.title, true, air)
+        }
         val last = plan.last ?: continue
         val gap = plan.gap ?: continue
         var next = last + gap
@@ -139,7 +145,11 @@ private fun daysOf(
             next += gap
         }
     }
-    return found.mapValues { (_, items) -> items.sortedBy { it.expected } }
+    return found.mapValues { (_, items) ->
+        items.sortedWith(
+            compareBy({ it.expected }, { it.airs?.at ?: Long.MAX_VALUE }),
+        )
+    }
 }
 
 @Composable
@@ -174,6 +184,14 @@ private fun DayCell(day: Long, start: Long, items: List<DayItem>, today: Boolean
     }
 }
 
+// The episode that airs and the time of the day it does, by the clock of this device.
+@Composable
+private fun airText(air: AirDay): String {
+    val minutes = (air.at + localOffsetMillis(air.at)).mod(DayMs) / 60_000
+    val time = "${(minutes / 60).toString().padStart(2, '0')}:${(minutes % 60).toString().padStart(2, '0')}"
+    return stringResource(Res.string.calendar_airs, air.episode, time)
+}
+
 // The titles of the day picked, each saying whether its chapter came out or is expected.
 @Composable
 private fun DayList(items: List<DayItem>, onOpenTitle: (Long) -> Unit) {
@@ -194,7 +212,11 @@ private fun DayList(items: List<DayItem>, onOpenTitle: (Long) -> Unit) {
             CoverArt(item.title, Modifier.width(32.dp), letterSize = 12)
             Text(item.title.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                stringResource(if (item.expected) Res.string.calendar_expected else Res.string.calendar_came_out),
+                when {
+                    item.airs != null -> airText(item.airs)
+                    item.expected -> stringResource(Res.string.calendar_expected)
+                    else -> stringResource(Res.string.calendar_came_out)
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = if (item.expected) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary,
             )

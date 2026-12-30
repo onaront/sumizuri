@@ -14,6 +14,8 @@ import com.sumizuri.app.ui.kit.page.FullScreenBars
 
 actual val touchPlayer: Boolean = true
 
+actual val loudPlayer: Boolean = true
+
 actual val keyedPlaylists: Boolean = true
 
 actual val dashInside: Boolean = true

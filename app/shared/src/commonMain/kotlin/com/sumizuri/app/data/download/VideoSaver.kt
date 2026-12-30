@@ -1,5 +1,6 @@
 package com.sumizuri.app.data.download
 
+import com.sumizuri.app.core.log.AppLog
 import com.sumizuri.app.data.net.hostOf
 import com.sumizuri.app.data.storage.places.PlaceFiles
 import com.sumizuri.app.playback.dash.dashToSave
@@ -9,46 +10,20 @@ import com.sumizuri.app.playback.hls.hlsKeyBytes
 import com.sumizuri.app.playback.hls.isHls
 import com.sumizuri.app.shared.resources.Res
 import com.sumizuri.app.shared.resources.download_err_no_quality
-import com.sumizuri.app.shared.resources.download_err_video_status
-import com.sumizuri.app.source.host.net.QueuesBySite
 import com.sumizuri.app.source.host.net.restedLately
+import com.sumizuri.app.source.model.SourceTrack
 import com.sumizuri.app.source.model.SourceVideo
 import com.sumizuri.app.ui.language.getString
-import io.ktor.client.HttpClient
-import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.request.get
-import io.ktor.client.request.header
-import io.ktor.client.request.prepareGet
-import io.ktor.client.statement.bodyAsChannel
-import io.ktor.client.statement.readRawBytes
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.contentLength
-import io.ktor.http.isSuccess
-import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okio.Path
-import okio.buffer
-import okio.use
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
-
-// How many times a part of a video that fails is asked for again.
-private const val PartTries = 3
-
-// How many times a plain file that is cut is taken up again from where it stopped.
-private const val ResumeTries = 5
 
 // A server that sends less than this over the window below, once the window has passed, is left for the next one: some hand a whole file over at a few kilobytes a second.
 private const val SlowBytesPerSecond = 200L * 1024
@@ -59,19 +34,6 @@ private const val HlsMark = "#EXTM3U"
 
 // A server too slow to save from, so the next one is tried.
 class TooSlow(message: String) : Exception(message)
-
-// The bytes saved so far and the address asked last, read by the watch on the speed while the saving writes them.
-private class Meter(var url: String) {
-    var bytes = 0L
-}
-
-// The client videos are saved with. A whole file may take minutes, so only a stalled connection gives up.
-private val http = lazy {
-    HttpClient {
-        install(QueuesBySite)
-        install(HttpTimeout) { socketTimeoutMillis = 60_000 }
-    }
-}
 
 // The address of a file on the device as the players take it, with the slashes of Windows turned around.
 internal fun fileAddress(path: String): String = "file:///" + path.replace('\\', '/').removePrefix("/")
@@ -138,222 +100,143 @@ private suspend fun saveWatched(
     meter: Meter,
     progress: suspend (done: Int, total: Int, bytes: Long) -> Unit,
 ): SavedVideo {
-    val fs = PlaceFiles
-    val headers = video.headers
-    val subtitles = video.subtitles.mapIndexed { index, track ->
-        val extension = extensionIn(track.url, "vtt")
+    val kept = VideoKept(folder)
+    try {
+        return SavingVideo(video, kept, atOnce, meter, progress).save()
+    } catch (error: Throwable) {
+        // What is whole is written down, so the next try goes on from it.
+        withContext(NonCancellable + Dispatchers.IO) { kept.write() }
+        throw error
+    }
+}
+
+// The saving of one video: which files it is made of, and the fetching of each.
+private class SavingVideo(
+    private val video: SourceVideo,
+    private val kept: VideoKept,
+    private val atOnce: Int,
+    private val meter: Meter,
+    private val progress: suspend (done: Int, total: Int, bytes: Long) -> Unit,
+) {
+    private val fs = PlaceFiles
+    private val folder = kept.folder
+    private val headers = video.headers
+    private val subtitles = video.subtitles.mapIndexed { index, track ->
+        val extension = extensionIn(track.url, track.format ?: "vtt")
         StreamPart(track.url, "sub$index.$extension") to SavedTrack("sub$index.$extension", track.label, track.language)
     }
-    val dash = if (video.isDash) {
-        dashToSave(video) ?: throw DownloadProblem(getString(Res.string.download_err_no_quality))
-    } else {
-        null
+
+    // What tells the video from another quality or another server of the same episode, so the files of one never end up in the other.
+    private fun mark(kind: String, count: Any = "") = listOf(kind, video.server, video.quality, count).joinToString("|")
+
+    suspend fun save(): SavedVideo {
+        val dash = if (video.isDash) {
+            dashToSave(video) ?: throw DownloadProblem(getString(Res.string.download_err_no_quality))
+        } else {
+            null
+        }
+        // A manifest may point at one whole file for the picture and one for the sound.
+        dash?.video?.file?.let { picture ->
+            if (dash.sound != null &&
+                dash.sound.file == null
+            ) {
+                throw DownloadProblem(getString(Res.string.download_err_no_quality))
+            }
+            return saveWhole(picture, "mp4", dash.sound?.file?.let { SourceTrack(it, "") })
+        }
+        // An address that does not end in .m3u8 may still give a playlist, which is then saved as HLS from what came.
+        var given: String? = null
+        if (dash == null && !video.isHls && !kept.wasOf(mark("parts"))) {
+            val whole = saveWhole(video.url, if (video.type == "mkv") "mkv" else "mp4", video.pairedAudio)
+            given = playlistIn(whole.file) ?: return whole
+        }
+        var mediaUrl = video.url
+        var soundUrl = video.pairedAudio?.url
+        var text = dash?.video?.playlist ?: given ?: textAt(mediaUrl, headers)
+        if (HlsPlaylist.isMaster(text)) {
+            // The quality was not picked from the master, so the one with the most bits is kept.
+            val master = HlsPlaylist.parseMaster(text, mediaUrl)
+            val best =
+                master.variants.maxByOrNull { it.bandwidth ?: 0 }
+                    ?: throw DownloadProblem(getString(Res.string.download_err_no_quality))
+            mediaUrl = best.uri
+            soundUrl = soundUrl ?: HlsPlaylist.audioFor(master, best)?.uri
+            text = textAt(mediaUrl, headers)
+        }
+        val (playlist, parts) = localPlaylist(text, mediaUrl, "v")
+        val sound = dash?.sound?.playlist?.let { localPlaylist(it, video.url, "a") }
+            ?: soundUrl?.let { url -> localPlaylist(textAt(url, headers), url, "a") }
+        val all = parts + sound?.second.orEmpty() + subtitles.map { it.first }
+        withContext(Dispatchers.IO) { kept.start(mark("parts", all.size)) }
+        var bytes = 0L
+        fetchAll(all, headers, kept, atOnce, meter) { done, size ->
+            bytes += size
+            progress(done, all.size, bytes)
+        }
+        withContext(Dispatchers.IO) {
+            // A key the source gave takes the place of the wrapped one the site serves.
+            video.hlsKey?.let(::hlsKeyBytes)?.let { key ->
+                all.filter { it.name.endsWith(".key") }.forEach { fs.write(folder / it.name) { write(key) } }
+            }
+            fs.write(folder / "index.m3u8") { writeUtf8(playlist) }
+            sound?.let { fs.write(folder / "audio.m3u8") { writeUtf8(it.first) } }
+        }
+        return SavedVideo("index.m3u8", subtitles.map { it.second }, sound?.let { "audio.m3u8" }, moreSounds())
     }
-    // A manifest may point at one whole file for the picture and one for the sound.
-    dash?.video?.file?.let { picture ->
-        val name = "video." + extensionIn(picture, "mp4")
-        val parts = if (dash.sound == null) 1 else 2
+
+    // A video that is one file, with its sound when that is kept apart from the picture, and its subtitles.
+    private suspend fun saveWhole(picture: String, ending: String, sound: SourceTrack?): SavedVideo {
+        withContext(Dispatchers.IO) { kept.start(mark("whole")) }
+        val name = "video." + extensionIn(picture, ending)
+        val parts = if (sound == null) 1 else 2
         var before = 0L
-        stream(picture, headers, folder / name, meter) { bytes ->
+        stream(picture, headers, name, kept, meter) { bytes ->
             before = bytes
             progress(0, parts, bytes)
         }
-        val sound = dash.sound?.file?.let { address ->
-            "audio." + extensionIn(address, "m4a").also { ending ->
-                stream(
-                    address,
-                    headers,
-                    folder / "audio.$ending",
-                    meter,
-                ) { bytes -> progress(1, parts, before + bytes) }
-            }
-        }
-        if (dash.sound != null && sound == null) throw DownloadProblem(getString(Res.string.download_err_no_quality))
-        fetchAll(subtitles.map { it.first }, headers, folder, atOnce, meter) { _, _ -> }
-        progress(parts, parts, meter.bytes)
-        return SavedVideo(name, subtitles.map { it.second }, audio = sound)
+        // What came may be a playlist, and then its sound is found with it.
+        if (playlistIn(name) != null) return SavedVideo(name)
+        val beside = sound?.let { saveSound(it, "a") { bytes -> progress(1, parts, before + bytes) } }
+        fetchAll(subtitles.map { it.first }, headers, kept, atOnce, meter) { _, _ -> }
+        val more = moreSounds()
+        progress(parts, parts, maxOf(meter.bytes, before))
+        return SavedVideo(name, subtitles.map { it.second }, beside, more)
     }
-    // An address that does not end in .m3u8 may still give a playlist, which is then saved as HLS from what came.
-    var given: String? = null
-    if (dash == null && !video.isHls) {
-        val name = "video." + extensionIn(video.url, if (video.type == "mkv") "mkv" else "mp4")
-        var total = 0L
-        stream(video.url, headers, folder / name, meter) { bytes ->
-            total = bytes
-            progress(0, 1, bytes)
-        }
-        val start =
-            withContext(Dispatchers.IO) { fs.read(folder / name) { readUtf8(minOf(HlsMark.length.toLong(), total)) } }
-        if (start != HlsMark) {
-            // A separate sound beside a plain file is not saved yet; the sound of an HLS stream is, below.
-            fetchAll(subtitles.map { it.first }, headers, folder, atOnce, meter) { _, _ -> }
-            progress(1, 1, total)
-            return SavedVideo(name, subtitles.map { it.second })
-        }
-        given = withContext(Dispatchers.IO) { fs.read(folder / name) { readUtf8() }.also { fs.delete(folder / name) } }
-    }
-    var mediaUrl = video.url
-    var soundUrl = video.pairedAudio?.url
-    var text = dash?.video?.playlist ?: given ?: text(mediaUrl, headers)
-    if (HlsPlaylist.isMaster(text)) {
-        // The quality was not picked from the master, so the one with the most bits is kept.
-        val master = HlsPlaylist.parseMaster(text, mediaUrl)
-        val best =
-            master.variants.maxByOrNull { it.bandwidth ?: 0 }
-                ?: throw DownloadProblem(getString(Res.string.download_err_no_quality))
-        mediaUrl = best.uri
-        soundUrl = soundUrl ?: HlsPlaylist.audioFor(master, best)?.uri
-        text = text(mediaUrl, headers)
-    }
-    val (playlist, parts) = localPlaylist(text, mediaUrl, "v")
-    val sound = dash?.sound?.playlist?.let { localPlaylist(it, video.url, "a") }
-        ?: soundUrl?.let { url -> localPlaylist(text(url, headers), url, "a") }
-    val all = parts + sound?.second.orEmpty() + subtitles.map { it.first }
-    var bytes = 0L
-    fetchAll(all, headers, folder, atOnce, meter) { done, size ->
-        bytes += size
-        progress(done, all.size, bytes)
-    }
-    withContext(Dispatchers.IO) {
-        // A key the source gave takes the place of the wrapped one the site serves.
-        video.hlsKey?.let(::hlsKeyBytes)?.let { key ->
-            all
-                .filter {
-                    it.name.endsWith(".key")
-                }.forEach { fs.write(folder / it.name) { write(key) } }
-        }
-        fs.write(folder / "index.m3u8") { writeUtf8(playlist) }
-        sound?.let { fs.write(folder / "audio.m3u8") { writeUtf8(it.first) } }
-    }
-    return SavedVideo("index.m3u8", subtitles.map { it.second }, audio = sound?.let { "audio.m3u8" })
-}
 
-// Fetches small files a few at once, each asked for again a few times, and writes them to the folder.
-private suspend fun fetchAll(
-    parts: List<StreamPart>,
-    headers: Map<String, String>,
-    folder: Path,
-    atOnce: Int,
-    meter: Meter,
-    done: suspend (count: Int, size: Int) -> Unit,
-) {
-    val gate = Semaphore(atOnce)
-    // The parts finish on several threads, so the count is kept under a lock.
-    val counting = Mutex()
-    var count = 0
-    coroutineScope {
-        parts
-            .map { part ->
-                async {
-                    gate.withPermit {
-                        meter.url = part.url
-                        val bytes = bytes(part.url, headers)
-                        withContext(Dispatchers.IO) { PlaceFiles.write(folder / part.name) { write(bytes) } }
-                        counting.withLock {
-                            meter.bytes += bytes.size
-                            done(++count, bytes.size)
-                        }
-                    }
-                }
-            }.awaitAll()
+    // The words of a file when it is a playlist, or null when it is a video.
+    private suspend fun playlistIn(name: String): String? = withContext(Dispatchers.IO) {
+        val size = fs.metadataOrNull(folder / name)?.size ?: 0L
+        val start = fs.read(folder / name) { readByteString(minOf(HlsMark.length.toLong(), size)) }
+        if (start.utf8() == HlsMark) fs.read(folder / name) { readUtf8() } else null
     }
-}
 
-private suspend fun text(url: String, headers: Map<String, String>): String = bytes(url, headers).decodeToString()
+    // Saves a sound that is kept apart from the picture, as one file or as the parts of a playlist, and gives the name to open.
+    private suspend fun saveSound(sound: SourceTrack, prefix: String, told: suspend (Long) -> Unit): String {
+        if (!sound.url.substringBefore('?').endsWith(".m3u8")) {
+            val name = "sound-$prefix." + extensionIn(sound.url, "m4a")
+            stream(sound.url, headers, name, kept, meter, told)
+            if (playlistIn(name) == null) return name
+        }
+        val (playlist, parts) = localPlaylist(textAt(sound.url, headers), sound.url, prefix)
+        var bytes = 0L
+        fetchAll(parts, headers, kept, atOnce, meter) { _, size ->
+            bytes += size
+            told(bytes)
+        }
+        val name = "sound-$prefix.m3u8"
+        withContext(Dispatchers.IO) { fs.write(folder / name) { writeUtf8(playlist) } }
+        return name
+    }
 
-private suspend fun bytes(url: String, headers: Map<String, String>): ByteArray = tried(url) {
-    val response = http.value.get(url) { headers.forEach { (name, value) -> header(name, value) } }
-    if (!response.status.isSuccess()) error("$url answered ${response.status.value}")
-    response.readRawBytes()
-}
-
-// Writes a big file as it arrives, never whole in memory, telling the bytes so far every megabyte. When the server cuts it, it is asked again from the byte it stopped at, and from the start when the server cannot do that.
-private suspend fun stream(
-    url: String,
-    headers: Map<String, String>,
-    file: Path,
-    meter: Meter,
-    told: suspend (Long) -> Unit,
-) {
-    val fs = PlaceFiles
-    var done = 0L
-    var cuts = 0
-    meter.url = url
-    while (true) {
+    // The other sounds the source gives as files of their own, such as a dub. One that cannot be saved is left out, as the episode plays without it.
+    private suspend fun moreSounds(): List<SavedTrack> = video.audioTracks.mapIndexedNotNull { index, track ->
         try {
-            http.value
-                .prepareGet(url) {
-                    headers.forEach { (name, value) -> header(name, value) }
-                    if (done > 0) header("Range", "bytes=$done-")
-                }.execute { response ->
-                    if (!response.status.isSuccess()) {
-                        throw DownloadProblem(getString(Res.string.download_err_video_status, response.status.value))
-                    }
-                    // A server that sends the whole file again instead of the rest has it written from the start.
-                    val resumed = done > 0 && response.status == HttpStatusCode.PartialContent
-                    if (!resumed) done = 0
-                    // The size the server says it sends, to tell a file it closed early from one that is whole.
-                    val expected = response.contentLength()?.let { it + done }
-                    val channel = response.bodyAsChannel()
-                    val buffer = ByteArray(64 * 1024)
-                    var shown = done
-                    withContext(Dispatchers.IO) {
-                        (if (resumed) fs.appendingSink(file) else fs.sink(file)).buffer().use { sink ->
-                            while (true) {
-                                val read = channel.readAvailable(buffer, 0, buffer.size)
-                                if (read == -1) break
-                                if (read == 0) continue
-                                sink.write(buffer, 0, read)
-                                done += read
-                                meter.bytes += read
-                                if (done - shown >= 1024 * 1024) {
-                                    shown = done
-                                    told(done)
-                                }
-                            }
-                        }
-                    }
-                    // Some servers end a file early as if it were whole, so a short one is taken as cut.
-                    if (expected != null &&
-                        done < expected
-                    ) {
-                        error("the server sent ${done / 1024 / 1024} of ${expected / 1024 / 1024} MB")
-                    }
-                }
-            told(done)
-            return
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: DownloadProblem) {
-            throw error
-        } catch (error: Throwable) {
-            if (++cuts > ResumeTries) throw DownloadProblem(error.message ?: url)
-            delay(cuts.seconds)
-        }
-    }
-}
-
-// A call asked for again a few times, as a site may drop one now and then.
-private suspend fun <T> tried(url: String, block: suspend () -> T): T {
-    var last: Throwable? = null
-    repeat(PartTries) { attempt ->
-        try {
-            return block()
+            SavedTrack(saveSound(track, "b$index") {}, track.label, track.language)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
-            last = error
-            delay((500L * (attempt + 1)).milliseconds)
+            AppLog.warn("downloads", "left out the sound ${track.label}, ${error.message}")
+            null
         }
     }
-    throw DownloadProblem(last?.message ?: url)
 }
-
-// The ending of the file in an address, when it is a short word, or the one given.
-private fun extensionIn(url: String, otherwise: String): String = url
-    .substringBefore('?')
-    .substringBefore('#')
-    .substringAfterLast('/')
-    .substringAfterLast('.', "")
-    .lowercase()
-    .takeIf { it.length in 2..4 && it.all(Char::isLetterOrDigit) } ?: otherwise

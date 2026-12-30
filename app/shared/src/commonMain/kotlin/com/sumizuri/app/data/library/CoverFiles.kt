@@ -44,3 +44,7 @@ fun coverFolder(databasePath: String): Path {
     val parent = database.parent ?: FileSystem.SYSTEM_TEMPORARY_DIRECTORY
     return parent / "covers" / database.name.substringBeforeLast('.')
 }
+
+// The folder of the fonts added for subtitles, beside the database and shared by every profile.
+fun subtitleFontFolder(databasePath: String): Path =
+    (databasePath.toPath().parent ?: FileSystem.SYSTEM_TEMPORARY_DIRECTORY) / "subtitle-fonts"

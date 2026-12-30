@@ -3,6 +3,7 @@ package com.sumizuri.app.data.work
 import com.sumizuri.app.core.quietly
 import com.sumizuri.app.shared.resources.Res
 import com.sumizuri.app.shared.resources.busy_backup
+import com.sumizuri.app.shared.resources.busy_casting
 import com.sumizuri.app.shared.resources.busy_downloads
 import com.sumizuri.app.shared.resources.busy_library
 import com.sumizuri.app.shared.resources.busy_linking
@@ -29,6 +30,7 @@ enum class BusyKind(val label: StringResource) {
     Sync(Res.string.busy_sync),
     Models(Res.string.busy_models),
     Moving(Res.string.busy_moving),
+    Casting(Res.string.busy_casting),
 }
 
 // One piece of work that is running: how far it got as done and total when that is known, and what stops it.

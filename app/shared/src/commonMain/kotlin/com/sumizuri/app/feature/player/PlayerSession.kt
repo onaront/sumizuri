@@ -1,7 +1,7 @@
 package com.sumizuri.app.feature.player
 
-import com.sumizuri.app.core.log.AppLog
 import com.sumizuri.app.core.quietly
+import com.sumizuri.app.data.anilist.FillerMarks
 import com.sumizuri.app.data.anilist.SkipTimes
 import com.sumizuri.app.data.download.Downloader
 import com.sumizuri.app.data.elsewhere.ElsewhereMode
@@ -13,11 +13,11 @@ import com.sumizuri.app.data.model.ChapterPlace
 import com.sumizuri.app.data.model.player.PlayerPrefs
 import com.sumizuri.app.data.settings.PlayerPrefsRepository
 import com.sumizuri.app.data.settings.ReaderSettingsRepository
+import com.sumizuri.app.data.settings.ShowChoicesRepository
 import com.sumizuri.app.data.sources.SourceRepository
 import com.sumizuri.app.data.text.nowMillis
 import com.sumizuri.app.playback.PlayerEngine
 import com.sumizuri.app.playback.PlayerProblem
-import com.sumizuri.app.playback.PlayerTrack
 import com.sumizuri.app.playback.hls.withStreamKeys
 import com.sumizuri.app.shared.resources.Res
 import com.sumizuri.app.shared.resources.reader_chapter_gone
@@ -38,7 +38,7 @@ import kotlin.time.Duration.Companion.seconds
 
 // The episode list, the videos and the one that plays, behind the screen of the player. It opens episodes in place, picks the video the person likes, plays it from where it was left, keeps the place, starts again quietly when the connection drops, and goes on to the next episode when one ends.
 internal class PlayerSession(
-    private val engine: PlayerEngine,
+    val playing: PlayerEngine,
     private val scope: CoroutineScope,
     private val library: LibraryRepository,
     private val sources: SourceRepository,
@@ -49,47 +49,78 @@ internal class PlayerSession(
     private val downloads: Downloader,
     others: OtherSources,
     times: SkipTimes,
+    shows: ShowChoicesRepository,
+    fillers: FillerMarks,
 ) {
+    private val engine = playing
     private val mutable = MutableStateFlow(SessionState())
     val state: StateFlow<SessionState> = mutable
     val log = PlaybackLog()
 
     private val elsewhere = PlayerElsewhere(others, log)
-    private val markers = EpisodeMarkers(engine, scope, mutable, times, log, ::nextEpisode)
+    private val memory = ShowMemory(shows, prefsRepository)
+    private var usual = PlayerPrefs()
+    val upNext = UpNextCountdown(engine, scope, mutable) { openEpisode(it.id) }
+    private val ready = NextReady(engine, scope, library, sources, manager, downloads, log)
+    private val markers = EpisodeMarkers(engine, scope, mutable, times, fillers, log, ::goOn)
+
+    val tools = PlayerTools(engine, scope)
+
+    // What the person changes while watching.
+    val picks = PlayerPicks(engine, scope, memory, { usual.perShow }, ::refreshPrefs)
     private val progress = EpisodeProgress(engine, library)
     private var ownName: String? = null
     private var place: ChapterPlace? = null
     private var currentId = 0L
     private var generation = 0
     private var recovering = false
+
+    // Whether the videos that play were asked for ahead of time, so they are asked for once more when none starts.
+    private var fromReady = false
     private var disposed = false
-    private val retries = RetryBudget()
+    private val trouble = PlayerTrouble(engine, log, { at -> scope.launch { recover(at) } }) { fail(it) }
     private val servers = ServerFallback()
-    private var extraSubtitles = emptyList<PlayerTrack>()
+    private val added = AddedSubtitles(engine, log)
 
     // Reads the choices, starts watching the engine and opens the episode.
     fun start(chapterId: Long) {
         scope.launch {
-            mutable.update { it.copy(prefs = prefsRepository.prefs.first()) }
-            launch { prefsRepository.prefs.collect { saved -> mutable.update { it.copy(prefs = saved) } } }
+            usual = prefsRepository.prefs.first()
+            launch {
+                prefsRepository.prefs.collect {
+                    usual = it
+                    refreshPrefs()
+                }
+            }
             watch()
+            ready.watch(state)
             open(chapterId)
         }
     }
+
+    // The choices that count now, with those of the show over the usual ones.
+    private fun refreshPrefs() = mutable.update { it.copy(prefs = memory.choices.over(usual)) }
+
+    // Starts the episode that follows, after its card when the person has one.
+    private fun goOn() {
+        log.add("Going on to the next episode")
+        mutable.value.following?.let { upNext.start(it, mutable.value.prefs.nextCountdown) }
+    }
+
+    // Whether something was picked for this show alone.
+    val picksKept: Boolean get() = !memory.choices.isEmpty
 
     // Changes the choices of the person, which are kept.
     fun updatePrefs(change: (PlayerPrefs) -> PlayerPrefs) {
         scope.launch { prefsRepository.update(change) }
     }
 
-    fun nextEpisode() {
-        val now = mutable.value
-        now.episodes.getOrNull(now.index + 1)?.let { openEpisode(it.id) }
-    }
+    fun nextEpisode() = openBeside(1)
 
-    fun previousEpisode() {
-        val now = mutable.value
-        now.episodes.getOrNull(now.index - 1)?.let { openEpisode(it.id) }
+    fun previousEpisode() = openBeside(-1)
+
+    private fun openBeside(step: Int) {
+        mutable.value.run { episodes.getOrNull(index + step) }?.let { openEpisode(it.id) }
     }
 
     fun openEpisode(id: Long) {
@@ -130,11 +161,10 @@ internal class PlayerSession(
         }
     }
 
-    // Plays another of the videos of the episode from where this one is, and remembers its quality for the next episode.
+    // Plays another of the videos of the episode from where this one is, and keeps the pick for the next episode.
     fun selectVideo(choice: SourceVideo) {
         if (choice == mutable.value.current) return
-        val quality = choice.quality?.takeIf { it.isNotEmpty() }
-        if (quality != null) scope.launch { prefsRepository.update { it.copy(preferredQuality = quality) } }
+        picks.video(choice, both = VideoChoice.versions(mutable.value.videos, choice) != null)
         val at = engine.state.value.positionMs
         val mine = ++generation
         recovering = false
@@ -153,32 +183,31 @@ internal class PlayerSession(
 
     // Adds a subtitle file from the device to the video, which starts again at the same place with it, and turns it on.
     fun loadSubtitle(path: String, name: String) {
-        val current = mutable.value.current ?: return
-        val track = subtitleFileTrack(extraSubtitles.size, path, name)
-        extraSubtitles = extraSubtitles + track
-        val before = engine.state.value
-        log.add("Subtitle file: $name")
-        engine.open(mediaOf(current, extraSubtitles, mutable.value.playingName), before.positionMs, before.playing)
-        scope.launch { engine.selectAddedSubtitle(before, name) }
+        val now = mutable.value
+        val current = now.current ?: return
+        scope.launch { added.add(path, name, current, now.playingName)?.let(picks::subtitle) }
     }
 
     // Keeps the place and lets go of what is watched. The engine is released by whoever made it.
     fun dispose() {
         generation++
         disposed = true
-        val keep = snapshot()
+        val keep = progress.snapshot()
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { quietly { save(keep) } }
     }
 
     private suspend fun open(id: Long) {
-        save(snapshot())
+        save(progress.snapshot())
         val mine = ++generation
         recovering = false
         currentId = id
-        retries.reset()
+        trouble.reset()
+        fromReady = false
+        upNext.stay()
+        tools.stopRepeat()
         servers.clear()
         elsewhere.start()
-        extraSubtitles = emptyList()
+        added.clear()
         progress.start()
         markers.start()
         mutable.update { it.emptied() }
@@ -189,6 +218,8 @@ internal class PlayerSession(
         if (here == null) return fail(PlayerFailure(FailureKind.Source, note = Res.string.reader_chapter_gone))
         place = here
         progress.incognito = hidden == true
+        memory.open(here.titleId, hidden == true, usual.perShow)
+        refreshPrefs()
         refreshEpisodes(here.titleId)
         if (mine != generation) return
         val now = mutable.value
@@ -206,7 +237,13 @@ internal class PlayerSession(
         val other = elsewhere.goOn(here)
         if (mine != generation) return
         if (other != null) return playFrom(other, mine)
-        askOwn(here, mine)
+        val early = ready.take(id)
+        if (mine != generation) return
+        if (early == null) return askOwn(here, mine)
+        elsewhere.ownAsked = true
+        fromReady = true
+        log.add("The videos were ready")
+        startBest(early.videos, mine)
     }
 
     // Asks the own source of the title for the videos of the episode.
@@ -214,10 +251,8 @@ internal class PlayerSession(
         elsewhere.ownAsked = true
         val listed = askSource(here, sources, manager, log)
         if (mine != generation) return
-        when (listed) {
-            is Listed.Failed -> giveUp(listed.failure, mine)
-            is Listed.Videos -> playBest(listed.videos, here.sourceId, mine)
-        }
+        if (listed is Listed.Videos) return playBest(listed.videos, here.sourceId, mine)
+        giveUp((listed as Listed.Failed).failure, mine)
     }
 
     private suspend fun playFrom(other: OtherVideos, mine: Int) {
@@ -228,9 +263,11 @@ internal class PlayerSession(
 
     // Picks the video the person likes out of those a source listed, and plays it.
     private suspend fun playBest(listed: List<SourceVideo>, sourceId: String, mine: Int) {
-        markAnime(listed, sourceId)
-        val videos = withShiftedSubtitles(withStreamKeys(withQualities(listed, log)))
-        if (mine != generation) return
+        val videos = playable(listed, sourceId, log)
+        if (mine == generation) startBest(videos, mine)
+    }
+
+    private suspend fun startBest(videos: List<SourceVideo>, mine: Int) {
         mutable.update { it.copy(videos = videos) }
         val choice = pickVideo(videos, mutable.value.prefs, log)
         if (choice != null) play(choice, mine) else giveUp(PlayerFailure(FailureKind.NoVideos), mine)
@@ -253,19 +290,14 @@ internal class PlayerSession(
         mutable.update { it.copy(current = choice) }
         log.add("Opening ${choice.quality ?: "video"}${startAt?.let { " at ${formatTime(it)}" } ?: ""}")
         val opened = nowMillis()
-        engine.open(mediaOf(choice, extraSubtitles, mutable.value.playingName), 0, play = false)
+        engine.open(mediaOf(choice, added.tracks, mutable.value.playingName), 0, play = false)
         val ready = withTimeoutOrNull(StartTimeout) { engine.state.first { it.durationMs > 0 || it.problem != null } }
         if (mine != generation) return
         if (ready == null || ready.problem != null) {
             return failOrNextServer(choice, mine, startAt, notStarted(ready, log))
         }
         log.add("Video opened in ${nowMillis() - opened} ms, ${formatTime(ready.durationMs)} long")
-        val kept = place?.position?.takeIf { mutable.value.prefs.resume }
-        val at = startAt ?: kept?.let { PlaybackProgress.resume(it, ready.durationMs) }
-        if (at != null && at > 0) {
-            log.add("Resuming at ${formatTime(at)}")
-            engine.seekTo(at)
-        }
+        engine.goTo(startAt, place?.position?.takeIf { mutable.value.prefs.resume }, ready.durationMs, log)
         choice.pairedAudio?.let { log.add("Sound: ${it.label}") }
         engine.play()
         log.add("Playing")
@@ -274,13 +306,20 @@ internal class PlayerSession(
             elsewhere.onPlaying(it)
             markers.onPlaying(it)
         }
-        if (startAt == null) engine.applyStart(mutable.value.prefs, log) { mine == generation }
+        engine.applyStart(mutable.value.prefs, memory.choices, log) { mine == generation }
     }
 
     // A video that did not start. When the person chose so, the next server opens in its place, and the failure shows only when none is left.
     private suspend fun failOrNextServer(failed: SourceVideo, mine: Int, startAt: Long?, failure: PlayerFailure) {
         val next = servers.next(failed, mutable.value.videos)?.takeIf { mutable.value.prefs.autoNextServer }
         if (failure.kind == FailureKind.EngineMissing) return fail(failure)
+        val here = place
+        if (fromReady && here != null) {
+            fromReady = false
+            log.add("Asking the source again, the videos asked for early may have run out")
+            servers.clear()
+            return askOwn(here, mine)
+        }
         if (next == null) return giveUp(failure, mine, started = startAt != null)
         log.add("Trying ${next.quality ?: "the next video"} instead", problem = true)
         play(next, mine, startAt)
@@ -293,23 +332,10 @@ internal class PlayerSession(
             log,
             ready = { mutable.value.phase == PlayerPhase.Ready },
             lastSave = { progress.lastSave },
-            onSave = { save(snapshot()) },
+            onSave = { save(progress.snapshot()) },
             onEnded = ::onCompleted,
-            onProblem = { problem, message -> if (!recovering) onError(problem, message) },
+            onProblem = { problem, message -> if (!recovering) trouble.onError(problem, message) },
         )
-    }
-
-    private suspend fun onError(problem: PlayerProblem, message: String) {
-        log.add("Engine error: $message", problem = true)
-        val position = engine.state.value.positionMs
-        val network = PlayerErrors.isNetwork(message)
-        if ((network || PlayerErrors.isGlitch(message)) && retries.take(position)) {
-            val why = if (network) "Connection dropped" else "Playback stopped after a damaged piece"
-            log.add("$why at ${formatTime(position)}: starting again from there", problem = true)
-            scope.launch { recover(position) }
-        } else {
-            fail(failureOf(problem, message))
-        }
     }
 
     // Opens the video again at the place it stopped, after a second.
@@ -328,28 +354,14 @@ internal class PlayerSession(
     }
 
     private suspend fun onCompleted() {
+        if (trouble.stoppedEarly()) return
         val now = engine.state.value
-        AppLog.info("player", "the video ended at ${now.positionMs} ms of ${now.durationMs} ms")
-        if (brokeOff(now, log)) {
-            // A stream no player can read is not tried again, since another start breaks the same way.
-            val unreadable = now.message?.takeIf(PlayerErrors::isUnreadable)
-            if (unreadable == null && retries.take(now.positionMs)) {
-                scope.launch { recover(now.positionMs) }
-            } else {
-                fail(failureOf(PlayerProblem.Failed, unreadable ?: StoppedEarly))
-            }
-            return
-        }
         log.add("Reached the end")
         save(Snapshot(now.durationMs, now.durationMs))
         val state = mutable.value
-        if (state.prefs.autoNext && state.hasNext) {
-            log.add("Starting the next episode")
-            nextEpisode()
-        }
+        if (tools.stopsHere()) return log.add("Stopping here, as the sleep timer says")
+        if (state.prefs.autoNext && state.hasNext) goOn()
     }
-
-    private fun snapshot() = progress.snapshot()
 
     private suspend fun save(at: Snapshot) = progress.save(place, mutable.value, at)
 

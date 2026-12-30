@@ -6,7 +6,10 @@ import com.sumizuri.app.core.log.AppLog
 import com.sumizuri.app.data.account.LibrarySyncer
 import com.sumizuri.app.data.account.SyncApply
 import com.sumizuri.app.data.account.TitleFromServer
+import com.sumizuri.app.data.anilist.AirDates
 import com.sumizuri.app.data.anilist.AniListLookup
+import com.sumizuri.app.data.anilist.FillerMarks
+import com.sumizuri.app.data.anilist.ShowNumbers
 import com.sumizuri.app.data.anilist.SkipTimes
 import com.sumizuri.app.data.appupdate.AppUpdater
 import com.sumizuri.app.data.backup.AutoBackups
@@ -38,6 +41,7 @@ import com.sumizuri.app.data.library.StatisticsRepository
 import com.sumizuri.app.data.library.TitlePictures
 import com.sumizuri.app.data.library.coverFolder
 import com.sumizuri.app.data.library.keptCoverFolder
+import com.sumizuri.app.data.library.subtitleFontFolder
 import com.sumizuri.app.data.library.titlePictureFolder
 import com.sumizuri.app.data.lists.ListRepository
 import com.sumizuri.app.data.migration.MigrationPrefsRepository
@@ -57,6 +61,7 @@ import com.sumizuri.app.data.settings.SearchHistory
 import com.sumizuri.app.data.settings.SessionRepository
 import com.sumizuri.app.data.settings.SettingKey
 import com.sumizuri.app.data.settings.SettingsRepository
+import com.sumizuri.app.data.settings.ShowChoicesRepository
 import com.sumizuri.app.data.settings.ShowRulesRepository
 import com.sumizuri.app.data.settings.ThemeRepository
 import com.sumizuri.app.data.sources.DatabaseHostStore
@@ -68,6 +73,7 @@ import com.sumizuri.app.data.storage.DatabaseLogSink
 import com.sumizuri.app.data.storage.StorageRepository
 import com.sumizuri.app.data.storage.places.PlaceKind
 import com.sumizuri.app.data.storage.places.Places
+import com.sumizuri.app.data.subtitles.OnlineSubtitles
 import com.sumizuri.app.data.sync.TitleSync
 import com.sumizuri.app.data.text.nowMillis
 import com.sumizuri.app.data.tracker.AniListClient
@@ -80,6 +86,7 @@ import com.sumizuri.app.data.translate.models.ModelStore
 import com.sumizuri.app.data.translate.models.modelFolder
 import com.sumizuri.app.data.translate.page.PageModels
 import com.sumizuri.app.feature.title.chapter.ChapterPictures
+import com.sumizuri.app.playback.SubtitleFonts
 import com.sumizuri.app.source.SourceManager
 import com.sumizuri.app.source.browser.ChallengeSolver
 import com.sumizuri.app.source.browser.page.RenderPageFactory
@@ -148,7 +155,11 @@ class AppContainer(
     // The covers of the seasons of anime from AniList, kept beside the cache of pictures.
     val episodeStills = EpisodeStills()
     val aniList = AniListLookup()
-    val skipTimes = SkipTimes(database, aniList)
+    private val showNumbers = ShowNumbers(database, aniList)
+    val skipTimes = SkipTimes(showNumbers)
+    val fillers = FillerMarks(showNumbers)
+    val airDates = AirDates(database)
+    val onlineSubtitles = OnlineSubtitles(settings)
     val seasonCovers = SeasonCovers(FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "sumizuri_covers_meta")
 
     // The other names of titles from AniList.
@@ -216,7 +227,8 @@ class AppContainer(
     val sync = TitleSync(library, sources, manager, settings, carry, autoDownloads, rules)
     val updates = SourceUpdates(sources, repos, manager.repos, settings, jarSwitch)
     val focus = CoverFocusRepository(database)
-    val migration = TitleMigration(database, library, rules, reading, focus, carry, savedMoves)
+    val showChoices = ShowChoicesRepository(database)
+    val migration = TitleMigration(database, library, rules, reading, focus, showChoices, carry, savedMoves)
 
     // The same titles on the other sources, for when their own gives no chapter.
     val others = OtherSources(database, library, sources, manager, migration, settings)
@@ -307,6 +319,7 @@ class AppContainer(
         }
         // The pictures of the pages last read sit beside the database of this profile.
         PageSnapshots.useFolder(snapshotFolder(databasePath))
+        SubtitleFonts.folder = subtitleFontFolder(databasePath)
         // Chapters that wait to be saved go on from where they were.
         downloads.start()
         // Read chapters that were kept long enough go a while after the app opened, also where no check of the library runs.

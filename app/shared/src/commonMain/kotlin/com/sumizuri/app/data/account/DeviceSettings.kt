@@ -19,6 +19,8 @@ private val DevicePrefixes = listOf(
     "elsewhere.",
     // The rules of single titles, kept by the ids of this device too.
     "rules.",
+    // What was picked while watching a show, for the same reason.
+    "show.choices.",
 )
 
 // Single settings of the device, by their whole name.
@@ -72,6 +74,14 @@ private val DevicePlayerFields = setOf(
     "doubleTapSeek",
     "doubleTapSeconds",
     "ambient",
+    "subtitleFont",
+    "brightnessSwipe",
+    "bufferSeconds",
+    "dataSaver",
+    "loudest",
+    "evenSound",
+    "sharpness",
+    "widestPicture",
 )
 
 // Whether a setting goes to the other devices of the account. Reading habits do, such as the reading mode, the text size, the subtitles and which titles the library check skips, and what belongs to this device stays on it.

@@ -6,6 +6,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import com.sumizuri.app.core.windows.FileType
 import com.sumizuri.app.core.windows.WindowsFileDialog
 import com.sumizuri.app.shared.resources.Res
+import com.sumizuri.app.shared.resources.file_kind_fonts
 import com.sumizuri.app.shared.resources.file_kind_pictures
 import com.sumizuri.app.shared.resources.file_kind_subtitles
 import com.sumizuri.app.ui.language.stringResource
@@ -21,6 +22,7 @@ import java.io.File
 
 private val Pictures = listOf("png", "jpg", "jpeg", "webp", "gif", "bmp")
 private val Subtitles = listOf("srt", "ass", "ssa", "vtt", "sub")
+private val Fonts = listOf("ttf", "otf", "ttc")
 
 // The window the person is in, so the dialog stays over it and keeps it waiting.
 private fun activeWindow(): Frame? = KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow as? Frame
@@ -30,6 +32,7 @@ private fun activeWindow(): Frame? = KeyboardFocusManager.getCurrentKeyboardFocu
 private fun typesOf(kind: FileKind): List<FileType> = when (kind) {
     FileKind.Any -> emptyList()
     FileKind.Subtitles -> listOf(FileType(stringResource(Res.string.file_kind_subtitles), Subtitles))
+    FileKind.Fonts -> listOf(FileType(stringResource(Res.string.file_kind_fonts), Fonts))
 }
 
 // Asks for files with the dialog of Windows where there is one, and with the plain one of Java elsewhere or when it could not open. Empty when the person cancels.

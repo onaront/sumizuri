@@ -34,8 +34,9 @@ internal class MpvThumbnails(private val mpv: MpvApi, private val picture: Mutab
     fun ask(positionMs: Long, playing: PlayerMedia?) {
         if (!alive) return
         val video = playing ?: return
-        // A stream in pieces gets no small pictures. Each picture would fetch another piece from the same server through this second mpv, and the log showed servers turning the player away for asking too often.
-        if (video.url.substringBefore('?').endsWith(".m3u8", ignoreCase = true)) return
+        // A stream in pieces gets no small pictures, unless it is saved on this computer. Each picture would fetch another piece from the same server through this second mpv, and the log showed servers turning the player away for asking too often.
+        val inPieces = video.url.substringBefore('?').endsWith(".m3u8", ignoreCase = true)
+        if (inPieces && !video.url.startsWith("file:")) return
         if (media?.url != video.url) {
             media = video
             picture.value = null
@@ -43,6 +44,7 @@ internal class MpvThumbnails(private val mpv: MpvApi, private val picture: Mutab
         val here = handle ?: started() ?: return
         if (opened != video.url) {
             mpv.useHeaders(here, video.headers)
+            mpv.useLavfOptions(here, video.url)
             mpv.mpv_set_property_string(here, "start", seconds(positionMs))
             mpv.command(here, "loadfile", video.url, "replace")
             opened = video.url
@@ -117,7 +119,7 @@ internal class MpvThumbnails(private val mpv: MpvApi, private val picture: Mutab
                 if (!target.render(mpv, drawn, memory, width, height)) return@synchronized
                 val bytes = memory.getByteArray(0, (rowBytes * height).toInt())
                 val image = Image.makeRaster(
-                    ImageInfo(width, height, ColorType.BGRA_8888, ColorAlphaType.OPAQUE),
+                    ImageInfo(width, height, ColorType.RGB_888X, ColorAlphaType.OPAQUE),
                     bytes,
                     width * 4,
                 )

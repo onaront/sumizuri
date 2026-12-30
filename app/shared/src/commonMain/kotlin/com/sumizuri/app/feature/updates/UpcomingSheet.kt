@@ -28,10 +28,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sumizuri.app.data.LocalAppContainer
+import com.sumizuri.app.data.anilist.AirDay
+import com.sumizuri.app.data.anilist.quietLookup
 import com.sumizuri.app.data.library.ReleasePlan
 import com.sumizuri.app.data.library.UpcomingTitle
+import com.sumizuri.app.data.library.withAirDays
+import com.sumizuri.app.data.library.withNextEpisodes
+import com.sumizuri.app.data.settings.SettingKey
 import com.sumizuri.app.data.text.dateText
 import com.sumizuri.app.shared.resources.Res
+import com.sumizuri.app.shared.resources.upcoming_episode
 import com.sumizuri.app.shared.resources.updates_calendar
 import com.sumizuri.app.shared.resources.updates_list
 import com.sumizuri.app.shared.resources.updates_upcoming
@@ -48,6 +54,7 @@ import com.sumizuri.app.ui.language.stringResource
 import com.sumizuri.app.ui.motion.AppMotion
 import com.sumizuri.app.ui.motion.feedbackScale
 import com.sumizuri.app.ui.motion.motionMs
+import kotlinx.coroutines.flow.first
 
 // What comes next as a sheet, for a window too narrow for the panel beside the updates.
 @Composable
@@ -94,9 +101,22 @@ private fun UpcomingBody(
     onView: (Boolean) -> Unit,
     refresh: Any? = Unit,
 ) {
-    val library = LocalAppContainer.current.library
-    val upcoming by produceState<List<UpcomingTitle>?>(null, refresh) { value = library.upcoming() }
-    val plans by produceState<List<ReleasePlan>?>(null, refresh) { value = library.releasePlans() }
+    val container = LocalAppContainer.current
+    val library = container.library
+    // The days already known show at once, and the ones asked for take their place when they come.
+    val airs by produceState(emptyMap<Long, List<AirDay>>(), refresh) {
+        if (!container.settings.flag(SettingKey.AirDates, true).first()) return@produceState
+        value = container.airDates.kept()
+        quietLookup(
+            "the days episodes air",
+        ) { container.airDates.refreshed(library.library.first()) }?.let { value = it }
+    }
+    val upcoming by produceState<List<UpcomingTitle>?>(null, refresh, airs) {
+        value = library.upcoming().withNextEpisodes(library.library.first(), airs)
+    }
+    val plans by produceState<List<ReleasePlan>?>(null, refresh, airs) {
+        value = library.releasePlans().withAirDays(library.library.first(), airs)
+    }
     // The month of releases or the list of what comes next, as the one showing it keeps.
     PartTabs(listOf(true, false), calendar, {
         stringResource(if (it) Res.string.updates_calendar else Res.string.updates_list)
@@ -157,7 +177,13 @@ private fun UpcomingRow(item: UpcomingTitle, onOpenTitle: (Long) -> Unit) {
             style = MaterialTheme.typography.bodyMedium,
         )
         Text(
-            dateText(item.at),
+            if (item.episode !=
+                null
+            ) {
+                stringResource(Res.string.upcoming_episode, item.episode, dateText(item.at))
+            } else {
+                dateText(item.at)
+            },
             color = MaterialTheme.colorScheme.outline,
             style = MaterialTheme.typography.bodySmall,
         )

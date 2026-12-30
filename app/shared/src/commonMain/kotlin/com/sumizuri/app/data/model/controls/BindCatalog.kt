@@ -40,6 +40,7 @@ internal object BindValues {
     val VolumeSet = ValueSpec(ValueUnit.Percent, 0f..100f, 5f, usual = 50f)
     val SpeedStep = ValueSpec(ValueUnit.Times, 0.05f..1f, 0.05f, usual = 0.25f)
     val SpeedSet = ValueSpec(ValueUnit.Times, 0.25f..4f, 0.05f, usual = 1f)
+    val DelayStep = ValueSpec(ValueUnit.Seconds, 0.05f..5f, 0.05f, usual = 0.1f)
     val SeekShare = ValueSpec(ValueUnit.Percent, 0f..95f, 5f, usual = 50f)
     val Pages = ValueSpec(ValueUnit.Pages, 1f..50f, 1f, usual = 5f)
     val AutoStep = ValueSpec(ValueUnit.Plain, 5f..200f, 5f, usual = 20f)

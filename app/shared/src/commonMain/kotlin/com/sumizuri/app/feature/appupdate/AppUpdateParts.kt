@@ -222,7 +222,8 @@ internal fun DownloadPart(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        byteSizeText(download.done) + (total?.let { " / " + byteSizeText(it) } ?: ""),
+                        byteSizeText(download.done) + (total?.let { " / " + byteSizeText(it) } ?: "") +
+                            (if (download.speed > 0) " · ${byteSizeText(download.speed)}/s" else ""),
                         Modifier.weight(1f),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.outline,

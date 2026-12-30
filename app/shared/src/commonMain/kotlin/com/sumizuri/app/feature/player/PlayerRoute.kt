@@ -23,6 +23,8 @@ import com.sumizuri.app.feature.reader.OpeningSteps
 import com.sumizuri.app.feature.tv.player.TvPlayerScreen
 import com.sumizuri.app.playback.PlayerState
 import com.sumizuri.app.playback.PlayerWindow
+import com.sumizuri.app.playback.cast.CastingEngine
+import com.sumizuri.app.playback.cast.castInside
 import com.sumizuri.app.playback.rememberPlayerEngine
 import com.sumizuri.app.playback.touchPlayer
 import com.sumizuri.app.shared.resources.Res
@@ -62,8 +64,9 @@ fun PlayerRoute(chapterId: Long, onBack: () -> Unit, opening: ChapterPlace? = nu
         OpeningLayer(done = false, opening = { EpisodeOpening(opening, null, null, turning, onBack) }) {}
         return
     }
-    val engine = rememberPlayerEngine(remember { loaded.subtitleStyle() })
+    val local = rememberPlayerEngine(remember { loaded.subtitleStyle() })
     val scope = rememberCoroutineScope()
+    val engine = remember(local) { if (castInside) CastingEngine(local, scope) else local }
     val session = remember(engine) {
         PlayerSession(
             engine,
@@ -77,15 +80,21 @@ fun PlayerRoute(chapterId: Long, onBack: () -> Unit, opening: ChapterPlace? = nu
             container.downloads,
             container.others,
             container.skipTimes,
+            container.showChoices,
+            container.fillers,
         )
     }
     DisposableEffect(session) {
         session.start(chapterId)
-        onDispose { session.dispose() }
+        onDispose {
+            session.dispose()
+            (engine as? CastingEngine)?.leaveDevice()
+        }
     }
     val state by session.state.collectAsStateWithLifecycle()
     val player by engine.state.collectAsStateWithLifecycle()
     PlayerSystemControls(state, session, engine, opening?.coverUrl)
+    TunesPlayer(engine, if (state.titleName.isEmpty()) loaded else state.prefs)
     // Once the first frame is up the opening stays gone, so a wait for more of the stream later shows the small card of the player instead. A failure lets the player show why.
     var started by remember(chapterId) { mutableStateOf(false) }
     val showing =

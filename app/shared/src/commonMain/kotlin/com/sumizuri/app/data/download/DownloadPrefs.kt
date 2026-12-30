@@ -32,6 +32,8 @@ data class DownloadPrefs(
     // A chapter that failed is tried again by itself a few times.
     val tryAgain: Boolean = true,
     val tries: Int = 3,
+    // An episode is saved with every sound its source has, not only the one that would play.
+    val everySound: Boolean = false,
     // The room left free on the device and the most the saved chapters take, in megabytes, with 0 for no such limit, and whether the oldest read chapters make room once that is full.
     val keepFreeMb: Int = 100,
     val mostRoomMb: Int = 0,
@@ -123,6 +125,7 @@ internal fun downloadPrefsOf(saved: Map<String, String>): DownloadPrefs {
         pagesAtOnce = number(SettingKey.DownloadPagesAtOnce, usual.pagesAtOnce).coerceIn(1, 8),
         chaptersAtOnce = number(SettingKey.DownloadChaptersAtOnce, usual.chaptersAtOnce).coerceIn(1, 8),
         tryAgain = flag(SettingKey.DownloadTryAgain, usual.tryAgain),
+        everySound = flag(SettingKey.DownloadEverySound, usual.everySound),
         newChapters = flag(SettingKey.DownloadNew, usual.newChapters),
         newOnlyStarted = flag(SettingKey.DownloadNewStarted, usual.newOnlyStarted),
         newLimit = number(SettingKey.DownloadNewLimit, usual.newLimit).coerceAtLeast(0),

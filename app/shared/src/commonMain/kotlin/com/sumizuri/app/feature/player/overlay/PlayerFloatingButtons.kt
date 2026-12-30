@@ -20,8 +20,8 @@ import com.sumizuri.app.shared.resources.Res
 import com.sumizuri.app.shared.resources.player_skip
 import com.sumizuri.app.shared.resources.player_skip_ending
 import com.sumizuri.app.shared.resources.player_skip_intro
+import com.sumizuri.app.shared.resources.player_skip_recap
 import com.sumizuri.app.shared.resources.player_up_next
-import com.sumizuri.app.source.model.TimeRange
 import com.sumizuri.app.ui.kit.art.InkButton
 import com.sumizuri.app.ui.kit.art.InkTonalButton
 import com.sumizuri.app.ui.language.stringResource
@@ -54,25 +54,17 @@ internal fun PlayerSkipButton(seconds: Int, onClick: () -> Unit) {
 
 // The button that skips the intro or the ending while it plays, a few seconds before it starts.
 @Composable
-internal fun PlayerMarkerButton(
-    positionMs: Long,
-    durationMs: Long,
-    intro: TimeRange?,
-    outro: TimeRange?,
-    onSkip: (ActiveMarker) -> Unit,
-) {
-    val marker = PlayerMarkers.active(positionMs, intro, outro, durationMs)
+internal fun PlayerMarkerButton(positionMs: Long, durationMs: Long, marks: Marks, onSkip: (ActiveMarker) -> Unit) {
+    val marker = PlayerMarkers.active(positionMs, marks, durationMs)
     AnimatedVisibility(marker != null, enter = fadeIn(), exit = fadeOut()) {
         // The last marker is kept while the button fades out.
         val kept = marker ?: return@AnimatedVisibility
         SkipButton(
             stringResource(
-                if (kept.kind ==
-                    MarkerKind.Intro
-                ) {
-                    Res.string.player_skip_intro
-                } else {
-                    Res.string.player_skip_ending
+                when (kept.kind) {
+                    MarkerKind.Recap -> Res.string.player_skip_recap
+                    MarkerKind.Intro -> Res.string.player_skip_intro
+                    MarkerKind.Outro -> Res.string.player_skip_ending
                 },
             ),
             { onSkip(kept) },

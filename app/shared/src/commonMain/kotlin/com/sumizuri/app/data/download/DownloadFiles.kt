@@ -29,7 +29,13 @@ data class SavedChapter(val pages: List<SavedPage> = emptyList(), val video: Sav
 
 // A saved episode: its video or playlist, its separate sound when it has one, and its subtitles, all as files in the folder of the episode.
 @Serializable
-data class SavedVideo(val file: String, val subtitles: List<SavedTrack> = emptyList(), val audio: String? = null)
+data class SavedVideo(
+    val file: String,
+    val subtitles: List<SavedTrack> = emptyList(),
+    val audio: String? = null,
+    // The other sounds of the episode, such as a dub, each a file of its own.
+    val sounds: List<SavedTrack> = emptyList(),
+)
 
 @Serializable
 data class SavedTrack(val file: String, val label: String, val language: String? = null)
@@ -93,6 +99,17 @@ class DownloadFiles(
         for (file in fs.list(part)) if (file.name !in names) fs.delete(file)
         for (root in all.drop(1)) fs.deleteRecursively(partIn(root, titleId, chapterId))
         return part to kept
+    }
+
+    // The folder to save an episode in, with what is there of it from before.
+    fun goOn(titleId: Long, chapterId: Long): Path {
+        if (!ready) throw IOException("The place downloads are kept in is not there")
+        val all = roots()
+        for (root in all.drop(1)) fs.deleteRecursively(partIn(root, titleId, chapterId))
+        val part = partIn(all.first(), titleId, chapterId)
+        SavingParts.add(part)
+        fs.createDirectories(part)
+        return part
     }
 
     // The pages written down for a chapter that stopped, those whose file is there in full.
@@ -238,6 +255,9 @@ class DownloadFiles(
                 )
             },
             pairedAudio = video.audio?.let { SourceTrack(fileAddress((folder / it).toString()), sound) },
+            audioTracks = video.sounds.map {
+                SourceTrack(fileAddress((folder / it.file).toString()), it.label, it.language)
+            },
         )
     }
 
@@ -286,7 +306,7 @@ class DownloadFiles(
         }
     }.getOrDefault(false)
 
-    private companion object {
+    internal companion object {
         const val Manifest = "pages.json"
         const val Kept = "kept.json"
 

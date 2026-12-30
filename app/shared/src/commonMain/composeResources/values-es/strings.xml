@@ -1012,9 +1012,6 @@
     <string name="player_bg_box">Recuadro</string>
     <string name="player_set_sub_bold">Texto en negritas</string>
     <string name="player_set_sub_position">Posición</string>
-    <string name="player_position_low">Baja</string>
-    <string name="player_position_usual">Normal</string>
-    <string name="player_position_high">Arriba</string>
     <string name="player_sub_preview">Así se verán los subtítulos.</string>
     <string name="player_solve">Pasar la verificación anti-bots</string>
     <string name="player_group_playback">Al empezar un episodio</string>

@@ -13,6 +13,7 @@ import com.sumizuri.app.data.model.AltNames
 import com.sumizuri.app.data.model.Kind
 import com.sumizuri.app.data.settings.CoverFocusRepository
 import com.sumizuri.app.data.settings.ReaderSettingsRepository
+import com.sumizuri.app.data.settings.ShowChoicesRepository
 import com.sumizuri.app.source.model.SourceChapter
 import com.sumizuri.app.source.model.SourceEntry
 
@@ -26,6 +27,7 @@ class TitleMigration(
     private val rules: RuleRepository,
     private val reading: ReaderSettingsRepository,
     private val focus: CoverFocusRepository,
+    private val shows: ShowChoicesRepository,
     private val carry: ChapterCarry,
     private val saved: SavedChapterMoves,
 ) {
@@ -122,6 +124,7 @@ class TitleMigration(
         // A removed title takes its choices with it, so none are left behind under its id.
         reading.carryOver(titleId, newId, forget = !keepOld)
         focus.carryOver(titleId, newId, forget = !keepOld)
+        shows.carryOver(titleId, newId, forget = !keepOld)
         if (keepShelves) {
             val shelves = db.categories().categoriesOf(titleId)
             if (shelves.isNotEmpty()) db.categories().addAll(shelves.map { TitleCategoryEntity(newId, it) })

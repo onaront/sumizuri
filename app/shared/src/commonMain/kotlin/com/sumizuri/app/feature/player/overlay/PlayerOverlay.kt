@@ -164,13 +164,13 @@ internal fun AnimatedVisibilityScope.PlayerOverlay(
                             }
                             Row(Modifier.cascade(0, reduce, true), verticalAlignment = Alignment.CenterVertically) {
                                 seek(Modifier.weight(1f))
-                                WindowButtons(engine.volume, fullscreen, calls)
+                                WindowButtons(engine.volume, session.prefs.loudest, fullscreen, calls)
                             }
                         } else {
                             IslandInside(picker, null, true, panelMax, choice)
                             Row(Modifier.cascade(2, reduce, true), verticalAlignment = Alignment.CenterVertically) {
                                 TitleRow(session, calls, Modifier.weight(1f))
-                                WindowButtons(engine.volume, fullscreen, calls)
+                                WindowButtons(engine.volume, session.prefs.loudest, fullscreen, calls)
                             }
                             seek(Modifier.cascade(1, reduce, true))
                             CompositionLocalProvider(LocalDockLabels provides true) {
@@ -217,7 +217,7 @@ private fun TitleRow(session: SessionState, calls: OverlayCalls, modifier: Modif
 
 // The buttons for the window: the sound on a computer, the small player, and full screen on a computer or the lock on a phone.
 @Composable
-private fun WindowButtons(volume: Int, fullscreen: Boolean, calls: OverlayCalls) {
+private fun WindowButtons(volume: Int, loudest: Int, fullscreen: Boolean, calls: OverlayCalls) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         // The speaker mutes or brings the sound back, the bar sets it.
         calls.onVolume?.let { set ->
@@ -231,7 +231,13 @@ private fun WindowButtons(volume: Int, fullscreen: Boolean, calls: OverlayCalls)
                     stringResource(Res.string.player_volume),
                 )
             }
-            InkSlider(volume.toFloat(), { set(it.roundToInt()) }, Modifier.width(96.dp), valueRange = 0f..100f)
+            InkSlider(
+                volume.toFloat(),
+                { set(it.roundToInt()) },
+                Modifier.width(96.dp),
+                valueRange =
+                0f..loudest.toFloat(),
+            )
         }
         calls.onMini?.let {
             IconButton(it) { Icon(Icons.Outlined.PictureInPictureAlt, stringResource(Res.string.player_mini_short)) }

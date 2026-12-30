@@ -122,6 +122,7 @@ object SettingKey {
     const val DownloadPagesAtOnce = "downloads.pagesAtOnce"
     const val DownloadChaptersAtOnce = "downloads.chaptersAtOnce"
     const val DownloadTryAgain = "downloads.tryAgain"
+    const val DownloadEverySound = "downloads.everySound"
     const val DownloadCharging = "downloads.charging"
     const val DownloadWindow = "downloads.window"
     const val DownloadPerSource = "downloads.perSource"
@@ -154,6 +155,7 @@ object SettingKey {
     const val LockWrong = "security.pinWrong"
     const val LockWaitUntil = "security.pinWaitUntil"
     const val SecureScreen = "security.secureScreen"
+    const val SubtitlesKey = "security.subtitles.key"
 
     // From which age titles that sources rate are left out of their lists and searches, 0 for none.
     const val HideFromAge = "content.hideFromAge"
@@ -178,6 +180,7 @@ object SettingKey {
     const val UpdateInBackground = "library.update.background"
     const val UpdateWifiOnly = "library.update.wifiOnly"
     const val UpdateCharging = "library.update.charging"
+    const val AirDates = "library.update.airdates"
     const val UpdateNotify = "library.update.notify"
     const val NoticeAsked = "library.update.noticeAsked"
 

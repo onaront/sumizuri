@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.TextStyle
@@ -26,11 +27,14 @@ import androidx.compose.ui.viewinterop.UIKitViewController
 import com.sumizuri.app.HidesBars
 import com.sumizuri.app.ScreenTurn
 import com.sumizuri.app.data.model.player.SubtitleBackground
+import com.sumizuri.app.playback.ass.AssLayer
 import platform.AVFoundation.*
 import platform.AVKit.*
 import platform.UIKit.*
 
 actual val touchPlayer: Boolean = true
+
+actual val loudPlayer: Boolean = false
 
 actual val keyedPlaylists: Boolean = false
 
@@ -80,6 +84,9 @@ actual fun PlayerSurface(engine: PlayerEngine, aspect: AspectMode, modifier: Mod
     val cue by av.cue.collectAsState()
     val style by av.style.collectAsState()
     val lifted by av.lift.collectAsState()
+    val styled by av.styled.collectAsState()
+    val state by av.state.collectAsState()
+    val letters = remember(style.font) { style.font?.let { fontFamilyOf(it) } }
     BoxWithConstraints(modifier) {
         UIKitViewController(
             factory = { controller },
@@ -92,8 +99,16 @@ actual fun PlayerSurface(engine: PlayerEngine, aspect: AspectMode, modifier: Mod
                 }
             },
         )
+        AssLayer(
+            styled,
+            Size(state.videoWidth.toFloat(), state.videoHeight.toFloat()),
+            aspect,
+            lifted,
+            { av.positionNow() - state.subtitleDelayMs },
+            Modifier.fillMaxSize(),
+        )
         cue?.let { text ->
-            val room = SubtitleStyle.RaiseDp[style.raise.coerceIn(0, 2)].dp + maxHeight * lifted
+            val room = style.raise.dp + maxHeight * lifted
             val box = style.background == SubtitleBackground.Box
             BasicText(
                 text = text,
@@ -115,6 +130,7 @@ actual fun PlayerSurface(engine: PlayerEngine, aspect: AspectMode, modifier: Mod
                 style = TextStyle(
                     color = Color(style.color),
                     fontSize = style.sizeSp.sp,
+                    fontFamily = letters,
                     fontWeight = if (style.bold) FontWeight.Bold else FontWeight.Normal,
                     textAlign = TextAlign.Center,
                     shadow = if (style.background ==

@@ -14,6 +14,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.BrightnessHigh
+import androidx.compose.material.icons.rounded.BrightnessLow
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material3.Icon
@@ -36,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sumizuri.app.feature.player.formatTime
 import com.sumizuri.app.playback.PlayerEngine
+import com.sumizuri.app.playback.ScreenLight
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -44,12 +47,15 @@ import kotlin.time.Duration.Companion.milliseconds
 
 private class Hud(val icon: ImageVector, val text: String)
 
-// The touch layer over the picture. A tap and a double tap are handed on. On a phone a drag along the screen jumps, a drag up and down on the right half sets the volume, and holding the screen speeds the video up while it is held. What the gesture does shows in a pill in the middle.
+// The touch layer over the picture. A tap and a double tap are handed on. On a phone a drag along the screen jumps, a drag up and down on the right half sets the volume and one on the left half the brightness, and holding the screen speeds the video up while it is held. What the gesture does shows in a pill in the middle.
 @Composable
 internal fun PlayerGestureLayer(
     engine: PlayerEngine,
     touch: Boolean,
     holdSpeed: Float,
+    loudest: Int,
+    // The brightness of the screen, where the app can set it.
+    light: ScreenLight?,
     onTap: () -> Unit,
     onDoubleTap: (Float) -> Unit,
     modifier: Modifier = Modifier,
@@ -143,9 +149,10 @@ internal fun PlayerGestureLayer(
                         },
                         onDragCancel = { hideSoon() },
                     )
-                }.pointerInput(touch) {
+                }.pointerInput(touch, loudest, light != null) {
                     if (!touch) return@pointerInput
                     var from: Float? = null
+                    var dark: Float? = null
                     var moved = 0f
                     detectVerticalDragGestures(
                         onDragStart = { offset ->
@@ -155,13 +162,30 @@ internal fun PlayerGestureLayer(
                             } else {
                                 null
                             }
+                            dark = if (from == null) light?.now()?.times(100) else null
                             moved = 0f
                         },
                         onVerticalDrag = { change, delta ->
+                            val high = size.height.toFloat()
+                            dark?.let { before ->
+                                change.consume()
+                                moved += delta
+                                val bright = PlayerGestureMath.dragVolume(before, moved, high, 100)
+                                light?.set(bright / 100)
+                                val icon = if (bright <
+                                    50f
+                                ) {
+                                    Icons.Rounded.BrightnessLow
+                                } else {
+                                    Icons.Rounded.BrightnessHigh
+                                }
+                                show(Hud(icon, "${bright.roundToInt()}%"), keep = true)
+                                return@detectVerticalDragGestures
+                            }
                             val start = from ?: return@detectVerticalDragGestures
                             change.consume()
                             moved += delta
-                            val volume = PlayerGestureMath.dragVolume(start, moved, size.height.toFloat())
+                            val volume = PlayerGestureMath.dragVolume(start, moved, high, loudest)
                             engine.setVolume(volume.roundToInt())
                             show(
                                 Hud(

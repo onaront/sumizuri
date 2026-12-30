@@ -41,6 +41,8 @@ import com.sumizuri.app.shared.resources.rules_own_page
 import com.sumizuri.app.shared.resources.rules_own_page_hint
 import com.sumizuri.app.shared.resources.settings_library_updates
 import com.sumizuri.app.shared.resources.settings_library_updates_hint
+import com.sumizuri.app.shared.resources.update_air_dates
+import com.sumizuri.app.shared.resources.update_air_dates_hint
 import com.sumizuri.app.shared.resources.update_aside
 import com.sumizuri.app.shared.resources.update_background
 import com.sumizuri.app.shared.resources.update_background_hint
@@ -110,6 +112,7 @@ fun LibraryUpdatesRoute(onBack: () -> Unit, onOpenLast: () -> Unit, onOpenRules:
     val wifiOnly by remember(prefs) { prefs.flag(SettingKey.UpdateWifiOnly, false) }.collectAsStateWithLifecycle(false)
     val charging by remember(prefs) { prefs.flag(SettingKey.UpdateCharging, false) }.collectAsStateWithLifecycle(false)
     val notify by remember(prefs) { prefs.flag(SettingKey.UpdateNotify, true) }.collectAsStateWithLifecycle(true)
+    val airDates by remember(prefs) { prefs.flag(SettingKey.AirDates, true) }.collectAsStateWithLifecycle(true)
 
     fun keep(key: String, value: String) {
         scope.launch { prefs.setText(key, value) }
@@ -164,6 +167,11 @@ fun LibraryUpdatesRoute(onBack: () -> Unit, onOpenLast: () -> Unit, onOpenRules:
                         stringResource(it.label)
                     }, icon = Icons.Outlined.NotificationsActive) { keep(SettingKey.UpdateNotifyFor, it.name) }
                 }
+            }
+            padded {
+                SwitchSetting(Res.string.update_air_dates, airDates, { on ->
+                    keep(SettingKey.AirDates, on.toString())
+                }, Res.string.update_air_dates_hint)
             }
             padded {
                 ChoiceSetting(Res.string.update_details, DetailsPace.entries, now.details, {

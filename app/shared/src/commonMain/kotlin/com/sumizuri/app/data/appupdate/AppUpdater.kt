@@ -1,5 +1,6 @@
 package com.sumizuri.app.data.appupdate
 
+import kotlin.time.TimeSource
 import com.sumizuri.app.BuildInfo
 import com.sumizuri.app.core.log.AppLog
 import com.sumizuri.app.data.settings.SettingsRepository
@@ -38,6 +39,9 @@ private const val Tag = "appupdate"
 
 // How long Install stays waiting after the setup opened, long enough for its window to show.
 private const val OpenedHoldMs = 15_000L
+
+// How often the progress of a download is shown.
+private const val ShowEveryMs = 200L
 private const val Prefix = "appupdate."
 private const val AutoCheckKey = "appupdate.autoCheck"
 private const val PrereleaseKey = "appupdate.prerelease"
@@ -81,7 +85,15 @@ sealed interface UpdateState {
 }
 
 // A file being saved: how much of it there is, and the file once it is all there, or why it failed.
-data class UpdateDownload(val asset: ReleaseAsset, val done: Long = 0, val total: Long? = null, val file: String? = null, val error: String? = null) {
+data class UpdateDownload(
+    val asset: ReleaseAsset,
+    val done: Long = 0,
+    val total: Long? = null,
+    val file: String? = null,
+    val error: String? = null,
+    // Bytes in a second so far, or 0 while it is too early to tell.
+    val speed: Long = 0,
+) {
     val finished: Boolean get() = file != null
 }
 
@@ -186,13 +198,15 @@ class AppUpdater(private val settings: SettingsRepository, private val scope: Co
                 FileSystem.SYSTEM.deleteRecursively(folder)
                 FileSystem.SYSTEM.createDirectories(folder)
                 val file = folder / asset.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                val start = TimeSource.Monotonic.markNow()
                 http.prepareGet(asset.url).execute { response ->
                     if (!response.status.isSuccess()) error("The download answered ${response.status.value}")
                     val total = response.contentLength() ?: asset.size
+                    val answered = start.elapsedNow().inWholeMilliseconds
                     val channel = response.bodyAsChannel()
                     val buffer = ByteArray(64 * 1024)
                     var done = 0L
-                    var shown = 0L
+                    var shown = answered
                     FileSystem.SYSTEM.sink(file).buffer().use { sink ->
                         while (true) {
                             val read = channel.readAvailable(buffer, 0, buffer.size)
@@ -200,15 +214,19 @@ class AppUpdater(private val settings: SettingsRepository, private val scope: Co
                             if (read == 0) continue
                             sink.write(buffer, 0, read)
                             done += read
-                            // Progress reaches the screen every quarter of a megabyte, not for every piece.
-                            if (done - shown >= 256 * 1024) {
-                                shown = done
-                                mutableDownload.value = UpdateDownload(asset, done, total)
+                            // Progress reaches the screen a few times a second, not for every piece.
+                            val now = start.elapsedNow().inWholeMilliseconds
+                            if (now - shown >= ShowEveryMs) {
+                                shown = now
+                                mutableDownload.value = UpdateDownload(asset, done, total, speed = done * 1000 / (now - answered))
                             }
                         }
                     }
                     mutableDownload.value = UpdateDownload(asset, done, total, file = file.toString())
-                    AppLog.info(Tag, "downloaded ${asset.name}, ${done / 1024} KB")
+                    // Tells a slow answer from a slow line, and whether the server had the file at hand.
+                    val all = start.elapsedNow().inWholeMilliseconds
+                    val cache = response.headers["X-Cache"] ?: "unknown"
+                    AppLog.info(Tag, "downloaded ${asset.name}, ${done / 1024} KB in $all ms, first answer after $answered ms, ${response.version}, cache $cache")
                 }
             } catch (error: CancellationException) {
                 throw error

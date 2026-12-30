@@ -23,13 +23,13 @@ object PlayerGestureMath {
         else -> positionMs
     }
 
-    // The volume after a drag up or down the height of the screen, from 0 to 100.
-    fun dragVolume(start: Float, dy: Float, height: Float): Float = if (height <=
+    // The volume after a drag up or down the height of the screen, from 0 to the loudest.
+    fun dragVolume(start: Float, dy: Float, height: Float, loudest: Int): Float = if (height <=
         0f
     ) {
         start
     } else {
-        (start - dy / height * 100).coerceIn(0f, 100f)
+        (start - dy / height * loudest).coerceIn(0f, loudest.toFloat())
     }
 
     fun showUpNext(hasNext: Boolean, positionMs: Long, durationMs: Long): Boolean {

@@ -38,16 +38,15 @@ enum class AspectMode(val label: StringResource) {
     Stretch(Res.string.player_aspect_stretch),
 }
 
-// How the subtitles are drawn: the size in sp, the color, what stands behind the letters, whether they are bold, and how high they stand over the bottom edge, as a place in a list of three.
+// How the subtitles are drawn: the size in sp, the color, what stands behind the letters, whether they are bold, and how high they stand over the bottom edge in dp.
 data class SubtitleStyle(
     val sizeSp: Int = 24,
     val color: Long = 0xFFFFFFFF,
     val background: SubtitleBackground = SubtitleBackground.Outline,
     val bold: Boolean = false,
-    val raise: Int = 1,
-) {
-    companion object {
-        // The room under the letters for each place of the raise, in dp.
-        val RaiseDp = listOf(10, 28, 64)
-    }
-}
+    val raise: Int = 28,
+    // The path of a font file of the person, or null for the usual letters.
+    val font: String? = null,
+    // Whether subtitles made with looks of their own keep them.
+    val styled: Boolean = true,
+)

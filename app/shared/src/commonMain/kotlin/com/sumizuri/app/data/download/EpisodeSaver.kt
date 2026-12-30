@@ -4,14 +4,20 @@ import com.sumizuri.app.core.log.AppLog
 import com.sumizuri.app.data.db.AppDatabase
 import com.sumizuri.app.data.db.download.DownloadEntity
 import com.sumizuri.app.data.model.ChapterPlace
+import com.sumizuri.app.data.model.player.PlayerPrefs
+import com.sumizuri.app.data.model.player.ShowChoices
 import com.sumizuri.app.data.net.hostOf
 import com.sumizuri.app.data.settings.PlayerPrefsRepository
 import com.sumizuri.app.data.text.nowMillis
+import com.sumizuri.app.feature.player.SoundChoice
 import com.sumizuri.app.feature.player.VideoChoice
+import com.sumizuri.app.feature.player.mediaOf
+import com.sumizuri.app.playback.PlayerTrack
 import com.sumizuri.app.playback.hls.isStream
 import com.sumizuri.app.shared.resources.Res
 import com.sumizuri.app.shared.resources.download_err_no_video
 import com.sumizuri.app.source.Source
+import com.sumizuri.app.source.model.SourceVideo
 import com.sumizuri.app.ui.language.getString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -50,13 +56,13 @@ internal class EpisodeSaver(
             // Another quality of a server that failed fails the same way, so the next server is tried.
             val server = video.server to hostOf(video.url)
             if (server in failedServers) continue
-            val part = withContext(Dispatchers.IO) { files.begin(place.titleId, place.id) }
+            val part = withContext(Dispatchers.IO) { files.goOn(place.titleId, place.id) }
             val clock = TimeSource.Monotonic.markNow()
             var written = Duration.ZERO
             var parts = 1
             var size = 0L
             val saved = try {
-                saveVideo(video, part, atOnce) { done, total, bytes ->
+                saveVideo(withWantedSounds(video, liked), part, atOnce) { done, total, bytes ->
                     parts = total
                     size = bytes
                     val now = clock.elapsedNow()
@@ -92,6 +98,14 @@ internal class EpisodeSaver(
             return
         }
         throw DownloadProblem(last?.message ?: getString(Res.string.download_err_no_video))
+    }
+
+    // The video with the other sounds to save: every one when the person asked for that, and else only the one the player would change to.
+    private suspend fun withWantedSounds(video: SourceVideo, liked: PlayerPrefs): SourceVideo {
+        if (video.audioTracks.isEmpty() || prefs.first().everySound) return video
+        val sounds = mediaOf(video, emptyList(), null).audios
+        val picked = SoundChoice.pick(listOf(PlayerTrack("own", "")) + sounds, liked, ShowChoices())
+        return video.copy(audioTracks = listOfNotNull(video.audioTracks.getOrNull(sounds.indexOf(picked))))
     }
 
     private companion object {

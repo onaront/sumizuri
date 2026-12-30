@@ -26,6 +26,17 @@ interface PlayerEngine {
 
     fun selectAudio(id: String)
 
+    // Moves the subtitles or the sound later by some milliseconds, or earlier when below zero.
+    fun setSubtitleDelay(ms: Long) = Unit
+
+    fun setSoundDelay(ms: Long) = Unit
+
+    // Whether this engine can move the sound.
+    val movesSound: Boolean get() = true
+
+    // How much is loaded ahead, how loud it can be and how the picture is drawn.
+    fun setTuning(tuning: PlayerTuning) = Unit
+
     // Changes how subtitles look, for the engines that can do it while playing.
     fun setSubtitleStyle(style: SubtitleStyle) = Unit
 
@@ -43,6 +54,12 @@ interface PlayerEngine {
 
     // Asks for the small picture of the video at a time.
     fun thumbnailAt(positionMs: Long) = Unit
+
+    // Goes one picture on or back, and pauses for it.
+    fun stepFrame(forward: Boolean) = Unit
+
+    // The picture that shows now as a PNG, or null when it cannot be read.
+    suspend fun snapshot(): ByteArray? = null
 
     // What the media controls of the system show, or nothing to take them away.
     fun setNowPlaying(playing: NowPlaying?) = Unit

@@ -5,8 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,13 +30,16 @@ import com.sumizuri.app.playback.VideoThumbnail
 // How wide the picture over the seek bar is drawn.
 private val PreviewWidth = 176.dp
 
+// An upright video gets a narrower picture, so it never covers the screen.
+private val PreviewHeight = 132.dp
+
 // A small picture of the video at the spot the pointer or the finger is on, with its time under it, floating just over the seek bar. The picture of the last spot stays until the new one comes, so it never blinks. The middle is in pixels from the left of the bar.
 @Composable
 internal fun SeekPreview(middle: Int, time: String, thumbnail: VideoThumbnail?) {
     Popup(popupPositionProvider = Above(middle)) {
         Column(
             Modifier
-                .width(PreviewWidth)
+                .widthIn(max = PreviewWidth)
                 .clip(MaterialTheme.shapes.medium)
                 .background(Color.Black.copy(alpha = 0.85f))
                 .border(1.dp, Color.White.copy(alpha = 0.18f), MaterialTheme.shapes.medium),
@@ -45,11 +49,11 @@ internal fun SeekPreview(middle: Int, time: String, thumbnail: VideoThumbnail?) 
                 Image(
                     it.image,
                     null,
-                    Modifier.width(PreviewWidth),
-                    contentScale = ContentScale.FillWidth,
+                    Modifier.height(PreviewHeight.coerceAtMost(PreviewWidth * it.image.height / it.image.width)),
+                    contentScale = ContentScale.FillHeight,
                 )
             }
-            Box(Modifier.padding(vertical = 4.dp)) {
+            Box(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
                 Text(time, color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
             }
         }

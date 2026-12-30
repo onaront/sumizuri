@@ -20,6 +20,7 @@ import com.sumizuri.app.feature.player.overlay.ActiveMarker
 import com.sumizuri.app.feature.player.overlay.PlayerMarkerButton
 import com.sumizuri.app.feature.player.overlay.PlayerSkipButton
 import com.sumizuri.app.feature.player.overlay.PlayerUpNextButton
+import com.sumizuri.app.feature.player.overlay.UpNextCard
 import com.sumizuri.app.playback.PlayerState
 
 // How high the corner buttons sit while the controls rest, and how far above the island they keep while it shows.
@@ -50,7 +51,7 @@ internal fun BoxScope.PlayerCornerButtons(
     skipSeconds: Int,
     onMarker: (ActiveMarker) -> Unit,
     onSkip: () -> Unit,
-    onNext: () -> Unit,
+    session: PlayerSession,
 ) {
     val lift by animateDpAsState(
         if (controls) maxOf(islandRoom + IslandGap, LiftHidden) else LiftHidden,
@@ -58,15 +59,23 @@ internal fun BoxScope.PlayerCornerButtons(
     )
     val bottom = WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal
     val start = PaddingValues(start = 20.dp, bottom = lift)
-    if (state.intro != null || state.outro != null) {
+    if (state.marks.any) {
         PlayerCorner(Alignment.BottomStart, bottom, start) {
-            PlayerMarkerButton(player.positionMs, player.durationMs, state.intro, state.outro, onMarker)
+            PlayerMarkerButton(player.positionMs, player.durationMs, state.marks, onMarker)
         }
     }
-    if (controls && state.intro == null) {
+    if (controls && state.marks.intro == null) {
         PlayerCorner(Alignment.BottomStart, bottom, start) { PlayerSkipButton(skipSeconds, onSkip) }
     }
     PlayerCorner(Alignment.BottomEnd, bottom, PaddingValues(end = 20.dp, bottom = lift)) {
-        PlayerUpNextButton(state.hasNext, player.positionMs, player.durationMs, onNext)
+        PlayerUpNextButton(
+            state.hasNext && state.upNext == null,
+            player.positionMs,
+            player.durationMs,
+            session::nextEpisode,
+        )
+        state.upNext?.let { next ->
+            UpNextCard(next, state.fillers[next.episode.id], session.upNext::go, session.upNext::stay)
+        }
     }
 }

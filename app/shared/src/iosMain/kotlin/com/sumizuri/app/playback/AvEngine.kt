@@ -3,6 +3,8 @@
 package com.sumizuri.app.playback
 
 import com.sumizuri.app.data.model.player.SubtitleBackground
+import com.sumizuri.app.playback.ass.AssNow
+import com.sumizuri.app.playback.ass.AssScript
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +30,9 @@ private const val PollMs = 250L
 // How often the line of a subtitle file is looked up, finer than the rest so a line does not show late.
 private const val CueMs = 100L
 
+// The most a stream takes in bits a second while data is saved.
+private const val SavingBits = 1_500_000.0
+
 // The start of the id of a subtitle or a sound that is inside the video, then its place in the list the system gives.
 private const val InsideSubtitle = "in:s:"
 private const val InsideAudio = "in:a:"
@@ -51,7 +56,24 @@ class AvEngine : PlayerEngine {
     val lift: StateFlow<Float> = raised
 
     private var media: PlayerMedia? = null
+
+    internal fun positionNow(): Long = (
+        (
+            CMTimeGetSeconds(player.currentTime()).takeIf {
+                it.isFinite()
+            } ?: 0.0
+            ) * 1000
+        ).toLong()
     private var cues: List<SubtitleCue> = emptyList()
+
+    // A subtitle file with looks of its own, and its lines that show now.
+    private var script: AssScript? = null
+    internal val styled = MutableStateFlow<AssNow?>(null)
+
+    private val pictures = AvPictures(scope)
+    override val thumbnail: StateFlow<VideoThumbnail?> = pictures.picture
+    override val movesSound: Boolean = false
+    private var tuning = PlayerTuning()
     private var cueLoad: Job? = null
     private var sidecar: String? = null
 
@@ -76,8 +98,13 @@ class AvEngine : PlayerEngine {
         scope.launch {
             while (isActive) {
                 val now = (CMTimeGetSeconds(player.currentTime()).takeIf { it.isFinite() } ?: 0.0) * 1000
-                val text = if (cues.isEmpty()) null else SubtitleParser.at(cues, now.toLong()).ifEmpty { null }
+                val at = now.toLong() - mutable.value.subtitleDelayMs
+                val text = if (cues.isEmpty()) null else SubtitleParser.at(cues, at).ifEmpty { null }
                 if (shown.value != text) shown.value = text
+                val lines = script?.at(at).orEmpty()
+                if (styled.value?.events.orEmpty() != lines) {
+                    styled.value = script?.takeIf { lines.isNotEmpty() }?.let { AssNow(it, lines) }
+                }
                 delay(CueMs.milliseconds)
             }
         }
@@ -98,6 +125,8 @@ class AvEngine : PlayerEngine {
         val asset = AVURLAsset(uRL = address, options = mapOf("AVURLAssetHTTPHeaderFieldsKey" to media.headers))
         val item = AVPlayerItem(asset = asset)
         item.textStyleRules = textRules(looks.value)
+        tune(item)
+        pictures.forget()
         player.replaceCurrentItemWithPlayerItem(item)
         resetTracks(media)
         mutable.update {
@@ -148,6 +177,7 @@ class AvEngine : PlayerEngine {
     override fun selectSubtitle(id: String?) {
         cueLoad?.cancel()
         cues = emptyList()
+        script = null
         sidecar = null
         val item = player.currentItem
         val group = legible
@@ -181,6 +211,29 @@ class AvEngine : PlayerEngine {
         mutable.update { it.copy(audio = id) }
     }
 
+    // Only the subtitle files read here can be moved, as the system shows the ones in the video itself.
+    override fun setSubtitleDelay(ms: Long) = mutable.update { it.copy(subtitleDelayMs = ms) }
+
+    override fun setTuning(tuning: PlayerTuning) {
+        this.tuning = tuning
+        player.currentItem?.let(::tune)
+    }
+
+    // How far ahead the system loads, with 0 for its own way, and the most it takes of a stream in bits a second.
+    private fun tune(item: AVPlayerItem) {
+        item.preferredForwardBufferDuration = tuning.bufferSeconds.toDouble()
+        item.preferredPeakBitRate = if (tuning.lessData) SavingBits else 0.0
+    }
+
+    override fun thumbnailAt(positionMs: Long) = pictures.ask(media, positionMs)
+
+    override fun stepFrame(forward: Boolean) {
+        player.pause()
+        player.currentItem?.stepByCount(if (forward) 1 else -1)
+    }
+
+    override suspend fun snapshot(): ByteArray? = player.pictureNow()
+
     override fun setSubtitleStyle(style: SubtitleStyle) {
         looks.value = style
         player.currentItem?.textStyleRules = textRules(style)
@@ -206,6 +259,7 @@ class AvEngine : PlayerEngine {
         media = next
         cueLoad?.cancel()
         cues = emptyList()
+        script = null
         sidecar = null
         shown.value = null
         readTracks = false
@@ -223,7 +277,12 @@ class AvEngine : PlayerEngine {
         cueLoad = scope.launch {
             val bytes = withContext(Dispatchers.Default) { fetchBytes(address, current.headers) }
             if (sidecar != id) return@launch
-            cues = bytes?.let { SubtitleParser.parse(it.decodeToString()) }.orEmpty()
+            val text = bytes?.decodeToString() ?: return@launch
+            if (looks.value.styled && AssScript.looksLike(text)) {
+                script = withContext(Dispatchers.Default) { AssScript.read(text) }
+            } else {
+                cues = SubtitleParser.parse(text)
+            }
         }
     }
 

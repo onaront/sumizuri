@@ -14,11 +14,11 @@ private const val AddedWithinMs = 5000L
 internal fun subtitleFileTrack(index: Int, path: String, name: String) =
     PlayerTrack("file$index", name, null, "file:///" + path.replace('\\', '/').removePrefix("/"))
 
-// Turns on a subtitle file just added. The new track has its name when the engine keeps names, and is the last one in the list when it does not.
-internal suspend fun PlayerEngine.selectAddedSubtitle(before: PlayerState, name: String) {
+// Finds a subtitle file just added, to turn it on. The new track has its name when the engine keeps names, and is the last one in the list when it does not.
+internal suspend fun PlayerEngine.selectAddedSubtitle(before: PlayerState, name: String): String? {
     val loaded = withTimeoutOrNull(AddedWithinMs.milliseconds) {
         state.first { now -> now.subtitles.size > before.subtitles.size || now.subtitles.any { it.label == name } }
-    } ?: return
+    } ?: return null
     val added = loaded.subtitles.firstOrNull { it.label == name } ?: loaded.subtitles.lastOrNull()
-    added?.let { selectSubtitle(it.id) }
+    return added?.id
 }

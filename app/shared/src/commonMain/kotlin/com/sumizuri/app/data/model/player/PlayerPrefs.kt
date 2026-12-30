@@ -8,6 +8,12 @@ enum class QualityMode { Remember, Best, Middle, Lowest }
 // Whether the subtitled or the dubbed version is taken when the source gives both.
 enum class AudioPreference { Any, Sub, Dub }
 
+// When less data is used for videos: never, on a connection that is paid by its use, or at any time.
+enum class DataSaver { Off, Metered, Always }
+
+// How much sharper the picture is made as it is drawn, on a computer.
+enum class Sharpness { Off, Light, Medium, Strong }
+
 // How the letters of a subtitle stand out from the picture.
 enum class SubtitleBackground { None, Outline, Box }
 
@@ -21,12 +27,16 @@ data class PlayerPrefs(
     // The subtitle language to turn on when a video has it, as a code such as en, or nothing for no choice.
     val subtitleLanguage: String = "",
     val showSubtitles: Boolean = true,
-    // The size and the color are places in their lists, and the raise lifts the letters off the bottom edge.
-    val subtitleSize: Int = 1,
-    val subtitleColor: Int = 0,
+    // The size in sp, the color with its clearness first, and how far the letters stand over the bottom edge in dp.
+    val subtitleSize: Int = 24,
+    val subtitleColor: Long = 0xFFFFFFFFL,
     val subtitleBackground: SubtitleBackground = SubtitleBackground.Outline,
     val subtitleBold: Boolean = false,
-    val subtitleRaise: Int = 1,
+    val subtitleRaise: Int = 28,
+    // The letters of a font file the person added, by its name in the folder of fonts, or nothing for the usual ones.
+    val subtitleFont: String = "",
+    // Subtitles that bring colors, places and signs of their own are drawn the way they were made.
+    val styledSubtitles: Boolean = true,
     // How far a double tap and the jump buttons go, and how far the skip button goes, in seconds.
     val doubleTapSeconds: Int = 5,
     val skipSeconds: Int = 30,
@@ -55,6 +65,32 @@ data class PlayerPrefs(
     // Where the opening and the ending are is looked up when the source does not say, and both can be skipped with no tap.
     val skipTimes: Boolean = true,
     val autoSkip: Boolean = false,
+    // A recap at the start of an episode is skipped with no tap too.
+    val skipRecaps: Boolean = false,
+    // The languages the sound is wanted in, the most wanted first, for the sounds inside a video.
+    val soundLanguages: List<String> = emptyList(),
+    // What is picked while watching is kept for that show alone, instead of for every show.
+    val perShow: Boolean = true,
+    // The videos of the next episode are asked for before this one ends.
+    val prepareNext: Boolean = true,
+    // How many seconds the card for the next episode counts down, with 0 for going on at once.
+    val nextCountdown: Int = 5,
+    // Which episodes are fillers and recaps is looked up, and fillers are passed over when the next one starts by itself.
+    val fillerMarks: Boolean = true,
+    val passFillers: Boolean = false,
+    // A drag up and down on the left side sets the brightness of the screen.
+    val brightnessSwipe: Boolean = true,
+    // The line of time shows small pictures of the video.
+    val seekPictures: Boolean = true,
+    // How many seconds of a video are loaded ahead, with 0 for the usual, and when to use less data.
+    val bufferSeconds: Int = 0,
+    val dataSaver: DataSaver = DataSaver.Off,
+    // The loudest the sound can be set, in percent, and whether loud and quiet parts are brought together.
+    val loudest: Int = 100,
+    val evenSound: Boolean = false,
+    val sharpness: Sharpness = Sharpness.Off,
+    // The widest picture a computer draws, in pixels, with 0 for as wide as the window needs.
+    val widestPicture: Int = 0,
 ) {
     companion object {
         val DoubleTapSteps = listOf(5, 10, 15, 20, 30, 60)
@@ -64,7 +100,17 @@ data class PlayerPrefs(
         val HoldSpeeds = listOf(1f, 1.5f, 2f, 3f)
         val WatchedAt = listOf(70, 80, 90, 95, 100)
 
-        // The sizes of the subtitles in sp, and the colors they can have.
+        val Countdowns = listOf(0, 3, 5, 10, 15, 20)
+        val Buffers = listOf(0, 30, 60, 120, 300, 600)
+        val Loudest = listOf(100, 150, 200, 300)
+        val Widest = listOf(0, 1280, 1920, 2560, 3840)
+
+        // The sizes the subtitles can be in sp, and how high they can stand in dp.
+        val SubtitleRange = 12..64
+        val SubtitleRoom = 0..200
+
+        // The usual sizes, colors and heights, which are also what older versions kept by their places in the list.
+        val SubtitleRooms = listOf(10, 28, 64)
         val SubtitleSizes = listOf(18, 24, 32)
         val SubtitleColors = listOf(0xFFFFFFFFL, 0xFFFFEB3BL, 0xFF80DEEAL, 0xFFA5D6A7L)
     }

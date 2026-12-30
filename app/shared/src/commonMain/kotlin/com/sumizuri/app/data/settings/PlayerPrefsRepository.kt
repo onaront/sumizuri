@@ -25,6 +25,9 @@ class PlayerPrefsRepository(private val db: AppDatabase) {
 
     private fun read(saved: SavedChoices): PlayerPrefs {
         val usual = PlayerPrefs()
+
+        // An older version kept the place in the list instead of the value.
+        fun <T> old(name: String, values: List<T>): T? = saved[name]?.toIntOrNull()?.let(values::getOrNull)
         return PlayerPrefs(
             qualityMode = saved.choice("qualityMode", usual.qualityMode),
             audioPreference = saved.choice("audioPreference", usual.audioPreference),
@@ -32,11 +35,22 @@ class PlayerPrefsRepository(private val db: AppDatabase) {
             speed = saved.fraction("speed", usual.speed, 0.25f..4f),
             subtitleLanguage = saved["subtitleLanguage"].orEmpty(),
             showSubtitles = saved.flag("showSubtitles", usual.showSubtitles),
-            subtitleSize = saved.whole("subtitleSize", usual.subtitleSize, 0..2),
-            subtitleColor = saved.whole("subtitleColor", usual.subtitleColor, 0..3),
+            subtitleSize = saved.whole(
+                "subtitleSp",
+                old("subtitleSize", PlayerPrefs.SubtitleSizes) ?: usual.subtitleSize,
+                PlayerPrefs.SubtitleRange,
+            ),
+            subtitleColor = saved["subtitleArgb"]?.toLongOrNull()
+                ?: old("subtitleColor", PlayerPrefs.SubtitleColors) ?: usual.subtitleColor,
             subtitleBackground = saved.choice("subtitleBackground", usual.subtitleBackground),
             subtitleBold = saved.flag("subtitleBold", usual.subtitleBold),
-            subtitleRaise = saved.whole("subtitleRaise", usual.subtitleRaise, 0..2),
+            subtitleRaise = saved.whole(
+                "subtitleRoom",
+                old("subtitleRaise", PlayerPrefs.SubtitleRooms) ?: usual.subtitleRaise,
+                PlayerPrefs.SubtitleRoom,
+            ),
+            subtitleFont = saved["subtitleFont"].orEmpty(),
+            styledSubtitles = saved.flag("styledSubtitles", usual.styledSubtitles),
             doubleTapSeconds = saved.whole("doubleTapSeconds", usual.doubleTapSeconds, 1..120),
             skipSeconds = saved.whole("skipSeconds", usual.skipSeconds, 1..600),
             hideControlsSeconds = saved.whole("hideControlsSeconds", usual.hideControlsSeconds, 0..30),
@@ -53,6 +67,21 @@ class PlayerPrefsRepository(private val db: AppDatabase) {
             keepPlaying = saved.flag("keepPlaying", usual.keepPlaying),
             skipTimes = saved.flag("skipTimes", usual.skipTimes),
             autoSkip = saved.flag("autoSkip", usual.autoSkip),
+            skipRecaps = saved.flag("skipRecaps", usual.skipRecaps),
+            soundLanguages = saved["soundLanguages"].orEmpty().split(',').filter { it.isNotBlank() },
+            perShow = saved.flag("perShow", usual.perShow),
+            prepareNext = saved.flag("prepareNext", usual.prepareNext),
+            nextCountdown = saved.whole("nextCountdown", usual.nextCountdown, 0..60),
+            fillerMarks = saved.flag("fillerMarks", usual.fillerMarks),
+            passFillers = saved.flag("passFillers", usual.passFillers),
+            brightnessSwipe = saved.flag("brightnessSwipe", usual.brightnessSwipe),
+            seekPictures = saved.flag("seekPictures", usual.seekPictures),
+            bufferSeconds = saved.whole("bufferSeconds", usual.bufferSeconds, 0..3600),
+            dataSaver = saved.choice("dataSaver", usual.dataSaver),
+            loudest = saved.whole("loudest", usual.loudest, 100..300),
+            evenSound = saved.flag("evenSound", usual.evenSound),
+            sharpness = saved.choice("sharpness", usual.sharpness),
+            widestPicture = saved.whole("widestPicture", usual.widestPicture, 0..7680),
         )
     }
 
@@ -63,11 +92,13 @@ class PlayerPrefsRepository(private val db: AppDatabase) {
         "speed" to p.speed.toString(),
         "subtitleLanguage" to p.subtitleLanguage,
         "showSubtitles" to p.showSubtitles.toString(),
-        "subtitleSize" to p.subtitleSize.toString(),
-        "subtitleColor" to p.subtitleColor.toString(),
+        "subtitleSp" to p.subtitleSize.toString(),
+        "subtitleArgb" to p.subtitleColor.toString(),
         "subtitleBackground" to p.subtitleBackground.name,
         "subtitleBold" to p.subtitleBold.toString(),
-        "subtitleRaise" to p.subtitleRaise.toString(),
+        "subtitleRoom" to p.subtitleRaise.toString(),
+        "subtitleFont" to p.subtitleFont,
+        "styledSubtitles" to p.styledSubtitles.toString(),
         "doubleTapSeconds" to p.doubleTapSeconds.toString(),
         "skipSeconds" to p.skipSeconds.toString(),
         "hideControlsSeconds" to p.hideControlsSeconds.toString(),
@@ -84,5 +115,20 @@ class PlayerPrefsRepository(private val db: AppDatabase) {
         "keepPlaying" to p.keepPlaying.toString(),
         "skipTimes" to p.skipTimes.toString(),
         "autoSkip" to p.autoSkip.toString(),
+        "skipRecaps" to p.skipRecaps.toString(),
+        "soundLanguages" to p.soundLanguages.joinToString(","),
+        "perShow" to p.perShow.toString(),
+        "prepareNext" to p.prepareNext.toString(),
+        "nextCountdown" to p.nextCountdown.toString(),
+        "fillerMarks" to p.fillerMarks.toString(),
+        "passFillers" to p.passFillers.toString(),
+        "brightnessSwipe" to p.brightnessSwipe.toString(),
+        "seekPictures" to p.seekPictures.toString(),
+        "bufferSeconds" to p.bufferSeconds.toString(),
+        "dataSaver" to p.dataSaver.name,
+        "loudest" to p.loudest.toString(),
+        "evenSound" to p.evenSound.toString(),
+        "sharpness" to p.sharpness.name,
+        "widestPicture" to p.widestPicture.toString(),
     )
 }

@@ -1,5 +1,30 @@
 package com.sumizuri.app.feature.settings
 
+import com.sumizuri.app.shared.resources.download_every_sound
+import com.sumizuri.app.shared.resources.player_set_subtitle_key
+import com.sumizuri.app.shared.resources.update_air_dates
+import com.sumizuri.app.shared.resources.player_set_per_show
+import com.sumizuri.app.shared.resources.player_set_sound_languages
+import com.sumizuri.app.shared.resources.player_set_loudest
+import com.sumizuri.app.shared.resources.player_set_even_sound
+import com.sumizuri.app.shared.resources.player_set_buffer
+import com.sumizuri.app.shared.resources.player_set_data_saver
+import com.sumizuri.app.shared.resources.player_set_prepare_next
+import com.sumizuri.app.shared.resources.player_set_countdown
+import com.sumizuri.app.shared.resources.player_set_fillers
+import com.sumizuri.app.shared.resources.player_set_pass_fillers
+import com.sumizuri.app.shared.resources.player_set_skip_recaps
+import com.sumizuri.app.shared.resources.player_set_brightness
+import com.sumizuri.app.shared.resources.player_set_seek_pictures
+import com.sumizuri.app.shared.resources.player_set_sharpness
+import com.sumizuri.app.shared.resources.player_set_widest
+import com.sumizuri.app.shared.resources.player_set_styled
+import com.sumizuri.app.shared.resources.player_set_font
+import com.sumizuri.app.shared.resources.player_set_sub_size
+import com.sumizuri.app.shared.resources.player_set_sub_color
+import com.sumizuri.app.shared.resources.player_set_audio_pref
+import com.sumizuri.app.playback.touchPlayer
+import com.sumizuri.app.playback.loudPlayer
 import com.sumizuri.app.shared.resources.update_unread_over
 import com.sumizuri.app.shared.resources.update_aside
 import com.sumizuri.app.shared.resources.update_smart
@@ -317,18 +342,18 @@ internal fun settingsPages(now: SettingsNow, opens: SettingsOpens): List<Setting
         )
         add(page(SettingsGroup.Library, Icons.Outlined.GridView, stringResource(Res.string.display_title), if (now.library.style.isGrid) "$style · ${now.library.cellWidth} dp" else style, displayItems, SettingsTarget.LibraryDisplay))
         add(page(SettingsGroup.Library, Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.shelves_title), if (now.shelves > 0) pluralStringResource(Res.plurals.shelves_count, now.shelves, now.shelves) else stringResource(Res.string.shelves_hint), emptyList(), SettingsTarget.Shelves))
-        add(page(SettingsGroup.Library, Icons.Outlined.Update, stringResource(Res.string.settings_library_updates), updateEvery, listOf(Res.string.update_interval, Res.string.update_background, Res.string.update_wifi_only, Res.string.update_charging, Res.string.update_notify, Res.string.update_skip_completed, Res.string.update_skip_not_started, Res.string.update_unread_over, Res.string.update_aside, Res.string.update_smart, Res.string.update_early, Res.string.update_rest, Res.string.update_details, Res.string.update_speed, Res.string.update_notify_for, Res.string.window_title, Res.string.update_last_open, Res.string.rules_own_page), SettingsTarget.LibraryUpdates))
+        add(page(SettingsGroup.Library, Icons.Outlined.Update, stringResource(Res.string.settings_library_updates), updateEvery, listOf(Res.string.update_interval, Res.string.update_background, Res.string.update_wifi_only, Res.string.update_charging, Res.string.update_notify, Res.string.update_air_dates, Res.string.update_skip_completed, Res.string.update_skip_not_started, Res.string.update_unread_over, Res.string.update_aside, Res.string.update_smart, Res.string.update_early, Res.string.update_rest, Res.string.update_details, Res.string.update_speed, Res.string.update_notify_for, Res.string.window_title, Res.string.update_last_open, Res.string.rules_own_page), SettingsTarget.LibraryUpdates))
         add(page(SettingsGroup.Library, Icons.AutoMirrored.Outlined.FormatListBulleted, stringResource(Res.string.chapter_settings_title), stringResource(Res.string.chapter_settings_hint), listOf(Res.string.chapter_sort_title, Res.string.chapter_list_oldest, Res.string.chapter_list_grid, Res.string.chapter_list_pictures, Res.string.chapter_list_duplicates, Res.string.chapter_filter_title, Res.string.chapter_filter_unread, Res.string.chapter_filter_downloaded, Res.string.chapter_filter_bookmarked, Res.string.reader_skip_read, Res.string.reader_skip_filtered), SettingsTarget.ChapterList))
         add(page(SettingsGroup.Library, Icons.AutoMirrored.Outlined.MergeType, stringResource(Res.string.show_rules_title), stringResource(Res.string.show_rules_hint), listOf(Res.string.show_rules_on, Res.string.show_rules_notes, Res.string.show_rules_years, Res.string.show_rules_subtitles, Res.string.show_rules_seasons, Res.string.show_rules_parts, Res.string.show_rules_roman, Res.string.show_rules_words, Res.string.show_rules_cuts, Res.string.show_rules_never), SettingsTarget.ShowRules))
 
         // Reading: the reader, the player and every key, tap and gesture in one place.
         add(page(SettingsGroup.Reading, Icons.Outlined.AutoStories, stringResource(Res.string.settings_reading), "$readerMode · $font · ${now.reader.fontSize}", listOf(Res.string.reader_default_mode, Res.string.elsewhere_group_hint, Res.string.reader_scale, Res.string.reader_quality, Res.string.reader_background, Res.string.reader_gap, Res.string.reader_width, Res.string.reader_dual, Res.string.reader_invert_taps, Res.string.reader_font, Res.string.reader_text_align, Res.string.reader_text_size, Res.string.reader_line_height, Res.string.reader_paragraph_gap, Res.string.reader_keep_on, Res.string.reader_hide_bars, Res.string.reader_inline_next, Res.string.reader_counts_at, Res.string.reader_brightness, Res.string.reader_warmth, Res.string.reader_auto_speed, Res.string.reader_wpm), SettingsTarget.Reading))
-        add(page(SettingsGroup.Reading, Icons.Outlined.PlayCircle, stringResource(Res.string.settings_player), stringResource(Res.string.settings_player_hint), listOf(Res.string.player_set_speed, Res.string.player_set_quality, Res.string.player_set_resume, Res.string.player_set_auto_next, Res.string.player_set_watched, Res.string.player_set_seek, Res.string.player_set_skip, Res.string.player_set_double_tap, Res.string.player_set_hold_speed, Res.string.player_set_show_subtitles, Res.string.player_set_language), SettingsTarget.Player))
+        add(page(SettingsGroup.Reading, Icons.Outlined.PlayCircle, stringResource(Res.string.settings_player), stringResource(Res.string.settings_player_hint), listOf(Res.string.player_set_speed, Res.string.player_set_quality, Res.string.player_set_resume, Res.string.player_set_auto_next, Res.string.player_set_watched, Res.string.player_set_seek, Res.string.player_set_skip, Res.string.player_set_double_tap, Res.string.player_set_hold_speed, Res.string.player_set_show_subtitles, Res.string.player_set_language, Res.string.player_set_per_show, Res.string.player_set_sound_languages, Res.string.player_set_loudest, Res.string.player_set_even_sound, Res.string.player_set_buffer, Res.string.player_set_data_saver, Res.string.player_set_prepare_next, Res.string.player_set_countdown, Res.string.player_set_fillers, Res.string.player_set_pass_fillers, Res.string.player_set_skip_recaps, Res.string.player_set_brightness, Res.string.player_set_seek_pictures, Res.string.player_set_sharpness, Res.string.player_set_widest, Res.string.player_set_styled, Res.string.player_set_subtitle_key, Res.string.player_set_font, Res.string.player_set_sub_size, Res.string.player_set_sub_color, Res.string.player_set_audio_pref), SettingsTarget.Player))
         add(page(SettingsGroup.Reading, Icons.Outlined.School, stringResource(Res.string.settings_language_learning), stringResource(Res.string.settings_language_learning_hint), listOf(Res.string.learn_profile, Res.string.learn_dictionaries, Res.string.learn_lookup), SettingsTarget.LanguageLearning))
         add(page(SettingsGroup.Reading, Icons.Outlined.TouchApp, stringResource(Res.string.controls_title), stringResource(Res.string.controls_hint), controlsItems, SettingsTarget.Controls))
 
         // Data: what is kept and moved, the backups, and the tools that mend the library.
-        add(page(SettingsGroup.Data, Icons.Outlined.Download, stringResource(Res.string.download_title), stringResource(Res.string.download_settings_hint), listOf(Res.string.download_queue_open, Res.string.download_place, Res.string.download_pause, Res.string.download_retry_all, Res.string.download_wifi_only, Res.string.download_pages_at_once, Res.string.download_chapters_at_once, Res.string.download_try_again, Res.string.download_new, Res.string.download_new_limit, Res.string.download_new_kinds, Res.string.download_new_favorites, Res.string.download_order, Res.string.download_per_source, Res.string.download_rest, Res.string.download_tries, Res.string.download_most_room, Res.string.download_make_room, Res.string.download_keep_free, Res.string.download_delete_days, Res.string.download_keep_favorites, Res.string.download_ahead, Res.string.download_delete_after, Res.string.download_delete_on_mark, Res.string.download_keep_bookmarked), SettingsTarget.DownloadOptions))
+        add(page(SettingsGroup.Data, Icons.Outlined.Download, stringResource(Res.string.download_title), stringResource(Res.string.download_settings_hint), listOf(Res.string.download_queue_open, Res.string.download_place, Res.string.download_pause, Res.string.download_retry_all, Res.string.download_wifi_only, Res.string.download_pages_at_once, Res.string.download_chapters_at_once, Res.string.download_try_again, Res.string.download_every_sound, Res.string.download_new, Res.string.download_new_limit, Res.string.download_new_kinds, Res.string.download_new_favorites, Res.string.download_order, Res.string.download_per_source, Res.string.download_rest, Res.string.download_tries, Res.string.download_most_room, Res.string.download_make_room, Res.string.download_keep_free, Res.string.download_delete_days, Res.string.download_keep_favorites, Res.string.download_ahead, Res.string.download_delete_after, Res.string.download_delete_on_mark, Res.string.download_keep_bookmarked), SettingsTarget.DownloadOptions))
         add(page(SettingsGroup.Data, Icons.Outlined.SettingsBackupRestore, stringResource(Res.string.settings_import_page), stringResource(Res.string.settings_import_page_hint), listOf(Res.string.settings_backup), SettingsTarget.Import))
         add(page(SettingsGroup.Data, Icons.Outlined.PieChart, stringResource(Res.string.settings_storage), stringResource(Res.string.settings_storage_hint), listOf(Res.string.storage_image_cache, Res.string.storage_page_cache, Res.string.storage_path_database, Res.string.storage_path_images), SettingsTarget.Storage))
         add(page(SettingsGroup.Data, Icons.Outlined.FolderOpen, stringResource(Res.string.storage_group_paths), stringResource(Res.string.storage_paths_hint), listOf(Res.string.place_downloads, Res.string.place_backups, Res.string.place_manga, Res.string.place_novels) + listOfNotNull(Res.string.place_library.takeIf { libraryPlace() != null }), SettingsTarget.Locations))
@@ -345,6 +370,14 @@ internal fun settingsPages(now: SettingsNow, opens: SettingsOpens): List<Setting
 
 // The settings this device leaves out of its pages, so the search does not find them either.
 private val deviceHidden: Set<StringResource> = buildSet {
+    if (touchPlayer) {
+        add(Res.string.player_set_sharpness)
+        add(Res.string.player_set_widest)
+    }
+    if (!loudPlayer) {
+        add(Res.string.player_set_loudest)
+        add(Res.string.player_set_even_sound)
+    }
     if (!DeviceFeatures.keepAwake) add(Res.string.reader_keep_on)
     if (!DeviceFeatures.systemBars) add(Res.string.reader_hide_bars)
     if (!DeviceFeatures.touch) {
@@ -352,5 +385,6 @@ private val deviceHidden: Set<StringResource> = buildSet {
         add(Res.string.settings_title_beside)
         add(Res.string.player_set_double_tap)
         add(Res.string.player_set_hold_speed)
+        add(Res.string.player_set_brightness)
     }
 }

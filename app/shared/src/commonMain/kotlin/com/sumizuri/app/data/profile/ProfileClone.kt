@@ -18,7 +18,7 @@ private val Emptied = listOf(
     "DELETE FROM category",
     "DELETE FROM reading_list",
     "DELETE FROM log",
-    "DELETE FROM setting WHERE name LIKE 'session.%' OR name LIKE 'cover.focus.%' OR name LIKE 'reader.title.%' OR name LIKE 'rules.title.%' OR name LIKE 'memo.%' OR name = 'library.category'",
+    "DELETE FROM setting WHERE name LIKE 'session.%' OR name LIKE 'cover.focus.%' OR name LIKE 'reader.title.%' OR name LIKE 'rules.title.%' OR name LIKE 'show.choices.%' OR name LIKE 'memo.%' OR name = 'library.category'",
     "DELETE FROM setting WHERE name IN ('${SettingKey.SyncLibraryId}', '${LibrarySyncer.LastAtKey}', '${LibrarySyncer.HistoryKey}')",
 )
 

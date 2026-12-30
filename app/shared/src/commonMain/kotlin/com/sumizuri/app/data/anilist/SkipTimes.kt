@@ -28,11 +28,11 @@ private const val SameCutMs = 12_000L
 // A real opening or ending is at least this long.
 private const val ShortestMs = 10_000L
 
-// Where the opening and the ending of an episode are. Either is null when nobody marked it.
-class SkipRanges(val intro: TimeRange?, val outro: TimeRange?)
+// Where the opening, the ending and the recap of an episode are. Each is null when nobody marked it.
+class SkipRanges(val intro: TimeRange?, val outro: TimeRange?, val recap: TimeRange?)
 
 // Looks up where the opening and the ending of an anime episode are, for sources that do not say. People mark them on AniSkip by the number of the show on MyAnimeList, which is found by the trackers of the title or by its name.
-class SkipTimes(private val db: AppDatabase, private val aniList: AniListLookup) {
+class SkipTimes(private val shows: ShowNumbers) {
     private val http = HttpClient { install(HttpTimeout) { requestTimeoutMillis = 8_000 } }
 
     // The episode asked for last, since changing its quality or server asks again.
@@ -42,43 +42,21 @@ class SkipTimes(private val db: AppDatabase, private val aniList: AniListLookup)
         if (place.kind != Kind.Anime || lengthMs <= 0) return null
         last?.takeIf { it.first == place.id }?.let { return it.second }
         val found = quietLookup("the opening and the ending") {
-            whichShow(place)?.let { (show, episode) -> ask(show, episode, lengthMs) }
+            shows.of(place)?.let { (show, episode) -> ask(show, episode, lengthMs) }
         }
         last = place.id to found
         return found
     }
 
-    // The show of the episode on MyAnimeList and its number there. Each season is a show of its own there, and counts from one.
-    private suspend fun whichShow(place: ChapterPlace): Pair<Long, Int>? {
-        val links = db.trackerLinks().ofTitles(listOf(place.titleId))
-        val names = listOfNotNull(place.titleName, db.titles().nameOf(place.titleId))
-        val rows = db.chapters().allOf(place.titleId)
-        val seasons = ShowSeasons.of(db.trackerLinks().seasonsOf(place.titleId))
-        val mine = rows.firstOrNull { it.id == place.id }?.season
-        val season = seasons?.list?.firstOrNull { it.mark.season == mine }
-        val number = (season?.within(place.number) ?: place.number).takeIf { it >= 1 && it % 1.0 == 0.0 }?.toInt()
-        if (number == null) return null
-        val entry = if (seasons == null) {
-            aniList.linked(links) ?: aniList.find(names.distinct(), Kind.Anime)
-        } else {
-            // An episode in no season, such as a film among the extras, is no episode of the show.
-            season ?: return null
-            val own = links.filter { seasons.keyOf(it) == season.key }
-            val called = seasonLookupNames(place.titleName, rows.map { it.season to it.seasonName })[mine]
-            aniList.linked(own) ?: aniList.find(listOf(called ?: place.titleName), Kind.Anime)
-        }
-        return entry?.malId?.let { it to number }
-    }
-
     private suspend fun ask(show: Long, episode: Int, lengthMs: Long): SkipRanges? {
-        val kinds = listOf("op", "ed", "mixed-op", "mixed-ed").joinToString("&") { "types[]=$it" }
+        val kinds = listOf("op", "ed", "mixed-op", "mixed-ed", "recap").joinToString("&") { "types[]=$it" }
         val answer = http.get("$Api/$show/$episode?$kinds&episodeLength=${lengthMs / 1000}")
         if (!answer.status.isSuccess()) return null
         val rows = (Json.parseToJsonElement(answer.bodyAsText()).jsonObject["results"] as? JsonArray).orEmpty()
         val found = rows.mapNotNull { read(it as? JsonObject, lengthMs) }
         fun of(kind: String) = found.firstOrNull { it.first.endsWith(kind) }?.second
-        val ranges = SkipRanges(of("op"), of("ed"))
-        return ranges.takeIf { it.intro != null || it.outro != null }
+        val ranges = SkipRanges(of("op"), of("ed"), of("recap"))
+        return ranges.takeIf { it.intro != null || it.outro != null || it.recap != null }
     }
 
     private fun read(row: JsonObject?, lengthMs: Long): Pair<String, TimeRange>? {

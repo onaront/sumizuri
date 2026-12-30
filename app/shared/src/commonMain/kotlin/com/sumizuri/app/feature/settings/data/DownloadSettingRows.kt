@@ -32,6 +32,8 @@ import com.sumizuri.app.shared.resources.download_delete_days
 import com.sumizuri.app.shared.resources.download_delete_never
 import com.sumizuri.app.shared.resources.download_delete_on_mark
 import com.sumizuri.app.shared.resources.download_delete_on_mark_hint
+import com.sumizuri.app.shared.resources.download_every_sound
+import com.sumizuri.app.shared.resources.download_every_sound_hint
 import com.sumizuri.app.shared.resources.download_keep_bookmarked
 import com.sumizuri.app.shared.resources.download_keep_bookmarked_hint
 import com.sumizuri.app.shared.resources.download_keep_favorites
@@ -195,6 +197,14 @@ internal fun SettingsRows.speedRows(now: DownloadPrefs, keep: Keep) {
         }, hint = Res.string.download_rest_hint, icon = Icons.Outlined.HourglassEmpty) {
             keep(SettingKey.DownloadRest, it.toString())
         }
+    }
+    padded {
+        SwitchSetting(
+            Res.string.download_every_sound,
+            now.everySound,
+            { keep(SettingKey.DownloadEverySound, it.toString()) },
+            Res.string.download_every_sound_hint,
+        )
     }
     padded {
         SwitchSetting(

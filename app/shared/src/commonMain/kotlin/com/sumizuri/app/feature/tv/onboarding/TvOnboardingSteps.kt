@@ -274,7 +274,7 @@ internal fun WatchingRows(
         )
         TvChoiceRow(
             stringResource(Res.string.player_set_sub_size),
-            PlayerPrefs.SubtitleSizes.indices.toList(),
+            PlayerPrefs.SubtitleSizes,
             prefs.subtitleSize,
             {
                 stringResource(
@@ -282,7 +282,7 @@ internal fun WatchingRows(
                         Res.string.player_size_small,
                         Res.string.player_size_medium,
                         Res.string.player_size_large,
-                    )[it],
+                    )[PlayerPrefs.SubtitleSizes.indexOf(it).coerceAtLeast(0)],
                 )
             },
             { size -> change { it.copy(subtitleSize = size) } },

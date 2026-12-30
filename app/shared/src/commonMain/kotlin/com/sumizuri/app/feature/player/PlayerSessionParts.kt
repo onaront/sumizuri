@@ -9,12 +9,15 @@ import com.sumizuri.app.data.model.player.PlayerPrefs
 import com.sumizuri.app.data.net.SiteKinds
 import com.sumizuri.app.data.sources.SourceRepository
 import com.sumizuri.app.data.text.nowMillis
+import com.sumizuri.app.feature.player.formatTime
+import com.sumizuri.app.playback.PlayerEngine
 import com.sumizuri.app.playback.PlayerMedia
 import com.sumizuri.app.playback.PlayerProblem
 import com.sumizuri.app.playback.PlayerState
 import com.sumizuri.app.playback.PlayerTrack
 import com.sumizuri.app.playback.hls.expandStreams
 import com.sumizuri.app.playback.hls.isStream
+import com.sumizuri.app.playback.hls.withStreamKeys
 import com.sumizuri.app.shared.resources.Res
 import com.sumizuri.app.shared.resources.player_failure_cut
 import com.sumizuri.app.shared.resources.player_failure_unreadable
@@ -75,6 +78,12 @@ internal suspend fun withQualities(videos: List<SourceVideo>, log: PlaybackLog):
     return expanded
 }
 
+// The videos a source listed made ready to play: their qualities opened up, their keys written in and their subtitles in step.
+internal suspend fun playable(listed: List<SourceVideo>, sourceId: String, log: PlaybackLog): List<SourceVideo> {
+    markAnime(listed, sourceId)
+    return withShiftedSubtitles(withStreamKeys(withQualities(listed, log)))
+}
+
 // The hosts of the videos and of their tracks take the way of anime.
 internal fun markAnime(videos: List<SourceVideo>, sourceId: String? = null) {
     for (video in videos) {
@@ -120,7 +129,11 @@ internal suspend fun askSource(
 
 // The video the person likes out of those of an episode, or null when there are none.
 internal fun pickVideo(videos: List<SourceVideo>, prefs: PlayerPrefs, log: PlaybackLog): SourceVideo? {
-    val choice = VideoChoice.pick(videos, prefs.preferredQuality, prefs.qualityMode, prefs.audioPreference)
+    val choice = if (prefs.savesData()) {
+        VideoChoice.light(videos, prefs.audioPreference)
+    } else {
+        VideoChoice.pick(videos, prefs.preferredQuality, prefs.qualityMode, prefs.audioPreference)
+    }
     if (choice == null) {
         log.add("The source listed no videos for this episode", problem = true)
         return null
@@ -158,3 +171,11 @@ internal suspend fun episodesOf(library: LibraryRepository, titleId: Long, open:
     library.chaptersInOrder(titleId, open = open).first().map {
         EpisodeRef(it.id, it.number, it.name, it.read, it.season, it.seasonName)
     }
+
+// Goes to the place given, or to the one that was kept when the video is long enough for it.
+internal fun PlayerEngine.goTo(startAt: Long?, kept: Double?, durationMs: Long, log: PlaybackLog) {
+    val at = startAt ?: kept?.let { PlaybackProgress.resume(it, durationMs) } ?: return
+    if (at <= 0) return
+    log.add("Resuming at ${formatTime(at)}")
+    seekTo(at)
+}

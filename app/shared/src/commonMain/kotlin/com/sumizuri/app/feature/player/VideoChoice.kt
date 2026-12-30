@@ -81,6 +81,14 @@ object VideoChoice {
         }
     }
 
+    // The video to take while data is saved: the tallest one that is not over 480p, else the shortest there is.
+    fun light(videos: List<SourceVideo>, audio: AudioPreference): SourceVideo? {
+        val pool = narrowed(videos, audio)
+        val sized = pool.mapNotNull { video -> height(video.quality)?.let { video to it } }
+        val small = sized.filter { it.second <= SmallEnough }.maxByOrNull { it.second }
+        return (small ?: sized.minByOrNull { it.second })?.first ?: pool.firstOrNull()
+    }
+
     private fun narrowed(videos: List<SourceVideo>, audio: AudioPreference): List<SourceVideo> {
         if (audio == AudioPreference.Any) return videos
         val matching = videos.filter { if (audio == AudioPreference.Dub) isDub(it) else isSub(it) }
@@ -126,6 +134,9 @@ object VideoChoice {
 
 // What a subtitle was picked from: a track the video carries, or a file the source gave.
 class SubtitleChoice(val track: PlayerTrack?, val file: SourceTrack?)
+
+// The tallest picture that still counts as light.
+private const val SmallEnough = 480
 
 // The marks left at the ends of a label once the word for sub or dub is gone, and runs of spaces.
 private const val Joiners = "-·|/()[]:,"

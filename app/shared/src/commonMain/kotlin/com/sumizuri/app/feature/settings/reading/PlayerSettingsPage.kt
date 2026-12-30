@@ -6,7 +6,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sumizuri.app.core.DeviceFeatures
 import com.sumizuri.app.data.LocalAppContainer
-import com.sumizuri.app.data.model.player.AudioPreference
 import com.sumizuri.app.data.model.player.PlayerPrefs
 import com.sumizuri.app.data.model.player.QualityMode
 import com.sumizuri.app.feature.elsewhere.ElsewhereSettings
@@ -17,9 +16,6 @@ import com.sumizuri.app.playback.touchPlayer
 import com.sumizuri.app.shared.resources.Res
 import com.sumizuri.app.shared.resources.display_percent
 import com.sumizuri.app.shared.resources.player_aspect
-import com.sumizuri.app.shared.resources.player_audio_any
-import com.sumizuri.app.shared.resources.player_audio_dub
-import com.sumizuri.app.shared.resources.player_audio_sub
 import com.sumizuri.app.shared.resources.player_group_controls
 import com.sumizuri.app.shared.resources.player_group_end
 import com.sumizuri.app.shared.resources.player_group_picture
@@ -32,13 +28,12 @@ import com.sumizuri.app.shared.resources.player_quality_middle
 import com.sumizuri.app.shared.resources.player_quality_remember
 import com.sumizuri.app.shared.resources.player_set_ambient
 import com.sumizuri.app.shared.resources.player_set_ambient_hint
-import com.sumizuri.app.shared.resources.player_set_audio_pref
-import com.sumizuri.app.shared.resources.player_set_auto_next
-import com.sumizuri.app.shared.resources.player_set_auto_next_hint
 import com.sumizuri.app.shared.resources.player_set_auto_server
 import com.sumizuri.app.shared.resources.player_set_auto_server_hint
 import com.sumizuri.app.shared.resources.player_set_auto_skip
 import com.sumizuri.app.shared.resources.player_set_auto_skip_hint
+import com.sumizuri.app.shared.resources.player_set_brightness
+import com.sumizuri.app.shared.resources.player_set_brightness_hint
 import com.sumizuri.app.shared.resources.player_set_double_tap
 import com.sumizuri.app.shared.resources.player_set_double_tap_hint
 import com.sumizuri.app.shared.resources.player_set_hide
@@ -46,12 +41,17 @@ import com.sumizuri.app.shared.resources.player_set_hold_speed
 import com.sumizuri.app.shared.resources.player_set_keep_playing
 import com.sumizuri.app.shared.resources.player_set_keep_playing_hint
 import com.sumizuri.app.shared.resources.player_set_language_none
+import com.sumizuri.app.shared.resources.player_set_per_show
+import com.sumizuri.app.shared.resources.player_set_per_show_hint
 import com.sumizuri.app.shared.resources.player_set_quality
 import com.sumizuri.app.shared.resources.player_set_resume
 import com.sumizuri.app.shared.resources.player_set_seek
+import com.sumizuri.app.shared.resources.player_set_seek_pictures
+import com.sumizuri.app.shared.resources.player_set_seek_pictures_hint
 import com.sumizuri.app.shared.resources.player_set_show_log
 import com.sumizuri.app.shared.resources.player_set_show_log_hint
 import com.sumizuri.app.shared.resources.player_set_skip
+import com.sumizuri.app.shared.resources.player_set_skip_recaps
 import com.sumizuri.app.shared.resources.player_set_skip_times
 import com.sumizuri.app.shared.resources.player_set_skip_times_hint
 import com.sumizuri.app.shared.resources.player_set_speed
@@ -115,28 +115,20 @@ fun PlayerSettingsRoute(onBack: () -> Unit) {
                 }) { mode -> change { it.copy(qualityMode = mode) } }
             }
             padded {
-                ChoiceSetting(Res.string.player_set_audio_pref, AudioPreference.entries, prefs.audioPreference, {
-                    stringResource(
-                        when (it) {
-                            AudioPreference.Any -> Res.string.player_audio_any
-                            AudioPreference.Sub -> Res.string.player_audio_sub
-                            AudioPreference.Dub -> Res.string.player_audio_dub
-                        },
-                    )
-                }) { value -> change { it.copy(audioPreference = value) } }
+                SwitchSetting(Res.string.player_set_per_show, prefs.perShow, { on ->
+                    change { it.copy(perShow = on) }
+                }, Res.string.player_set_per_show_hint)
             }
         }
-        // How an episode ends: when it counts as watched and what plays next.
+        PlayerSoundSettings(prefs, ::change)
+        PlayerNextSettings(prefs, ::change)
+        PlayerLoadingSettings(prefs, ::change)
+        // When an episode counts as watched, and what happens when a video does not start.
         SettingsSection(Res.string.player_group_end) {
             padded {
                 ChoiceSetting(Res.string.player_set_watched, PlayerPrefs.WatchedAt, prefs.watchedAt, {
                     stringResource(Res.string.display_percent, it)
                 }) { percent -> change { it.copy(watchedAt = percent) } }
-            }
-            padded {
-                SwitchSetting(Res.string.player_set_auto_next, prefs.autoNext, { on ->
-                    change { it.copy(autoNext = on) }
-                }, Res.string.player_set_auto_next_hint)
             }
             padded {
                 SwitchSetting(Res.string.player_set_auto_server, prefs.autoNextServer, { on ->
@@ -155,6 +147,13 @@ fun PlayerSettingsRoute(onBack: () -> Unit) {
                 SwitchSetting(Res.string.player_set_auto_skip, prefs.autoSkip, { on ->
                     change { it.copy(autoSkip = on) }
                 }, Res.string.player_set_auto_skip_hint)
+            }
+            if (prefs.autoSkip) {
+                padded {
+                    SwitchSetting(Res.string.player_set_skip_recaps, prefs.skipRecaps, { on ->
+                        change { it.copy(skipRecaps = on) }
+                    })
+                }
             }
         }
         ElsewhereSettings()
@@ -190,6 +189,11 @@ fun PlayerSettingsRoute(onBack: () -> Unit) {
                         change { it.copy(swipeGestures = on) }
                     }, Res.string.player_set_swipe_hint)
                 }
+                padded {
+                    SwitchSetting(Res.string.player_set_brightness, prefs.brightnessSwipe, { on ->
+                        change { it.copy(brightnessSwipe = on) }
+                    }, Res.string.player_set_brightness_hint)
+                }
                 // The hold is one of the gestures, so it rests while they are off.
                 padded {
                     ChoiceSetting(Res.string.player_set_hold_speed, PlayerPrefs.HoldSpeeds, prefs.holdSpeed, {
@@ -213,6 +217,12 @@ fun PlayerSettingsRoute(onBack: () -> Unit) {
                     change { it.copy(ambient = on) }
                 }, Res.string.player_set_ambient_hint)
             }
+            padded {
+                SwitchSetting(Res.string.player_set_seek_pictures, prefs.seekPictures, { on ->
+                    change { it.copy(seekPictures = on) }
+                }, Res.string.player_set_seek_pictures_hint)
+            }
+            computerPicture(prefs, ::change)
             padded {
                 SwitchSetting(Res.string.player_set_show_log, prefs.showLog, { on ->
                     change { it.copy(showLog = on) }

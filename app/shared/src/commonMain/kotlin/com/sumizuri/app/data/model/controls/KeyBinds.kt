@@ -109,6 +109,14 @@ private val PlayerDefaults = listOf(
     play(KeyChord("P"), PlayerAction.PreviousEpisode),
     play(KeyChord("Escape"), PlayerAction.Close),
     play(KeyChord("Home"), PlayerAction.Restart),
+    play(KeyChord("Z"), PlayerAction.SubtitleEarlier),
+    play(KeyChord("X"), PlayerAction.SubtitleLater),
+    play(KeyChord("Z", shift = true), PlayerAction.SoundEarlier),
+    play(KeyChord("X", shift = true), PlayerAction.SoundLater),
+    play(KeyChord("Period"), PlayerAction.FrameOn),
+    play(KeyChord("Comma"), PlayerAction.FrameBack),
+    play(KeyChord("S"), PlayerAction.Snapshot),
+    play(KeyChord("R"), PlayerAction.RepeatPart),
 ) + (0..9).map { play(KeyChord("Digit$it"), PlayerAction.SeekTo, it * 10f) }
 
 // The action of the reader, the player or the app a step stands for, or null when it is for another place.

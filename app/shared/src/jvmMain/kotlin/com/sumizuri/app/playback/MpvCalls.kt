@@ -7,6 +7,31 @@ import com.sun.jna.Pointer
 import java.util.Locale
 import kotlin.math.roundToInt
 
+// The loudest mpv plays, in percent.
+internal const val MostLoud = 300
+
+// How much of a stream is kept ahead in megabytes, for the usual and at most.
+private const val UsualAheadMb = 64
+private const val MostAheadMb = 1024
+
+// A stream seldom takes more megabytes than this for a second.
+private const val MbForSecond = 2
+
+// How many seconds are loaded ahead while data is saved and nothing else was picked.
+private const val SavingSeconds = 30
+
+// What the person set about loading and sound, as options of mpv.
+internal fun tuningOptions(tuning: PlayerTuning): List<Pair<String, String>> {
+    val ahead = if (tuning.bufferSeconds == 0 && tuning.lessData) SavingSeconds else tuning.bufferSeconds
+    val room = if (ahead == 0) UsualAheadMb else (ahead * MbForSecond).coerceIn(UsualAheadMb, MostAheadMb)
+    return listOf(
+        "cache-secs" to (if (ahead == 0) "3600" else ahead.toString()),
+        "demuxer-max-bytes" to "${room}MiB",
+        // Quiet voices are brought up and loud scenes down, slowly enough that music keeps its shape.
+        "af" to if (tuning.evenSound) "lavfi=[dynaudnorm=f=300:g=15:p=0.9:m=6]" else "",
+    )
+}
+
 // How mpv plays inside the app: drawn by the app, with no window, keys or scripts of its own, kept open at the end so the last frame stays, and a little louder at most than usual. It keeps about five minutes of a stream ahead and a minute behind, where its own default holds 200 MB.
 internal val MpvPlayOptions: List<Pair<String, String>> = listOf(
     "vo" to "libmpv",
@@ -23,9 +48,9 @@ internal val MpvPlayOptions: List<Pair<String, String>> = listOf(
     "idle" to "yes",
     "keep-open" to "yes",
     "sub-auto" to "no",
-    "volume-max" to "200",
+    "volume-max" to MostLoud.toString(),
     "cache" to "yes",
-    "demuxer-max-bytes" to "64MiB",
+    "demuxer-max-bytes" to "${UsualAheadMb}MiB",
     "demuxer-max-back-bytes" to "16MiB",
     "network-timeout" to "30",
     "demuxer-lavf-o" to LavfOptions,
@@ -34,14 +59,15 @@ internal val MpvPlayOptions: List<Pair<String, String>> = listOf(
 // Some sources name the pieces of a stream as pictures or pages, such as .png, .html or .txt, which the newer ffmpeg turns away by their name. The name is not checked, and the content says what a piece is.
 internal const val LavfOptions = "extension_picky=0,allowed_segment_extensions=ALL"
 
-// How high mpv takes the picture to be when it measures the subtitles.
-private const val ScriptHeight = 720
-
 // The look of the subtitles mpv draws, from the choices of the person. mpv measures its letters for a picture 720 high, so the size and the room under them are scaled to that.
 internal fun subtitleOptions(style: SubtitleStyle, lifted: Float): List<Pair<String, String>> = buildList {
     add("sub-font-size" to (style.sizeSp * 8 / 5).toString())
     add("sub-color" to String.format(Locale.ROOT, "#%06X", style.color and 0xFFFFFF))
     add("sub-bold" to if (style.bold) "yes" else "no")
+    SubtitleFonts.folder?.let { add("sub-fonts-dir" to it.toString()) }
+    add("sub-font" to (style.font?.let { fontNameOf(it) } ?: "sans-serif"))
+    // Subtitles with looks of their own keep them, or take the look picked in the app.
+    add("sub-ass-override" to if (style.styled) "scale" else "force")
     when (style.background) {
         SubtitleBackground.Outline -> {
             add("sub-border-style" to "outline-and-shadow")
@@ -60,14 +86,12 @@ internal fun subtitleOptions(style: SubtitleStyle, lifted: Float): List<Pair<Str
             add("sub-shadow-offset" to "0")
         }
     }
-    add("sub-margin-y" to subtitleMargin(style, lifted))
+    add("sub-margin-y" to style.raise.toString())
+    add("sub-pos" to subtitlePlace(lifted))
 }
 
-// The room under the subtitles, raised further while the controls show so they never cover the words.
-internal fun subtitleMargin(style: SubtitleStyle, lifted: Float): String {
-    val clearance = (lifted.coerceIn(0f, 0.5f) * ScriptHeight).roundToInt()
-    return (SubtitleStyle.RaiseDp[style.raise.coerceIn(0, 2)] + clearance).toString()
-}
+// How far down the picture the subtitles sit, from 0 to 100, raised while the controls show so they never cover the words. Styled lines follow it too, but not the ones with a place of their own.
+internal fun subtitlePlace(lifted: Float): String = (100 - lifted.coerceIn(0f, 0.5f) * 100).roundToInt().toString()
 
 internal fun MpvApi.command(here: Pointer, vararg args: String) {
     mpv_command(here, arrayOf(*args, null))

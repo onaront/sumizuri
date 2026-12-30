@@ -17,12 +17,14 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -61,10 +63,17 @@ internal fun SeekBar(
     var hover by remember { mutableStateOf<Float?>(null) }
     var bar by remember { mutableIntStateOf(0) }
     val asked = (dragged ?: hover)?.takeIf { known && onPreview != null }
-    LaunchedEffect(asked) {
-        val at = asked ?: return@LaunchedEffect
-        delay(PreviewPauseMs.milliseconds)
-        onPreview?.invoke((at * durationMs).toLong())
+    val spot by rememberUpdatedState(asked)
+    val ask by rememberUpdatedState(onPreview)
+    // The picture follows a moving finger at a steady pace, as a video cannot be read for every step of it.
+    LaunchedEffect(asked != null, durationMs) {
+        var last: Float? = null
+        while (true) {
+            val at = spot ?: break
+            if (at != last) ask?.invoke((at * durationMs).toLong())
+            last = at
+            delay(PreviewPauseMs.milliseconds)
+        }
     }
     val lead = with(LocalDensity.current) { TimeWidth.roundToPx() }
     asked?.let { SeekPreview(lead + (it * bar).toInt(), formatTime((it * durationMs).toLong()), thumbnail) }
@@ -79,6 +88,8 @@ internal fun SeekBar(
                     awaitPointerEventScope {
                         while (true) {
                             val event = awaitPointerEvent()
+                            // Only a mouse rests over the bar. A finger that is lifted would leave its picture behind.
+                            if (event.changes.first().type != PointerType.Mouse) continue
                             hover = when (event.type) {
                                 PointerEventType.Move, PointerEventType.Enter -> (
                                     event.changes
@@ -166,4 +177,4 @@ private fun Time(text: String, lead: Boolean = false) {
 private val TimeWidth = 52.dp
 
 // How long the pointer rests on a spot before its picture is asked for, so a quick sweep does not ask for every spot.
-private const val PreviewPauseMs = 90L
+private const val PreviewPauseMs = 150L
