@@ -47,7 +47,7 @@ private data class ShownPages(
     }
 }
 
-private fun ReaderState.shownPages(context: PlatformContext): ChapterPages {
+internal fun ReaderState.shownPages(context: PlatformContext): ChapterPages {
     // Only pages that scroll by as one strip go on into each other, and only the turned ones are drawn with their blank borders cut.
     val strip = mode == ReaderMode.Continuous
     return ShownPages(context, pages, imageHeaders, settings.quality.maxWidth, settings.cropBorders && !strip, strip)

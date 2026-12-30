@@ -25,6 +25,7 @@ data class LearningProfile(
     val fontSize: Int = 16,
     val saved: List<SavedWord> = emptyList(),
     val highlight: Boolean = true,
+    val scanChapter: Boolean = false,
 )
 
 @Serializable

@@ -32,3 +32,7 @@ Dictionary searches and history stay on this device. The learning database is se
 ## Novels in 0.6.2
 
 Enable **Hold words in novels for dictionary lookup**. Hold the first character of a Japanese word or any letter in a space-delimited word. This uses the learning dictionary in place of the online hold gesture while enabled. Tap the sentence to copy it. **Save word** keeps the spelling, reading, definition, sentence and title on this device. Return to the active learning profile in settings to copy or remove entries. Highlights match exact spellings.
+
+## Recognition in 0.6.3
+
+**Manga text recognition** uses the same optional model pack as page translation. The learning reader runs recognition locally. Scanning the whole chapter can load pages over the network. The cache holds up to 1,000 pages per app profile, including imported pages. **Clear recognized text and Mokuro imports** leaves the models and your saved vocabulary in place.

@@ -234,6 +234,7 @@ private fun ReaderSettings(settings: LearningSettings, model: LearningViewModel)
         SwitchSetting(Res.string.learn_highlight, settings.profile.highlight, { on ->
             model.edit { it.copy(highlight = on) }
         }, enabled = !model.busy)
+        RecognitionSettings(settings, model)
         val words = settings.profile.saved
         if (words.isNotEmpty()) Text(stringResource(Res.string.learn_saved), style = MaterialTheme.typography.titleMedium)
         for (word in words.take(count)) {

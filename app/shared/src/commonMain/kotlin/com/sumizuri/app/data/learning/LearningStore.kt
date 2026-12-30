@@ -17,7 +17,7 @@ class LearningStore(private val path: String) {
     private val lock = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
 
-    private suspend fun <T> access(action: suspend SQLiteConnection.() -> T): T = withContext(Dispatchers.IO) {
+    internal suspend fun <T> access(action: suspend SQLiteConnection.() -> T): T = withContext(Dispatchers.IO) {
         lock.withLock {
             BundledSQLiteDriver().open(path).use { db ->
                 db.execSQL("CREATE TABLE IF NOT EXISTS preferences (id INTEGER PRIMARY KEY, body TEXT NOT NULL)")
