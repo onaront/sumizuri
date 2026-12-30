@@ -17,6 +17,11 @@ data class LearningProfile(
     val pitch: Boolean = true,
     val limit: Int = 10,
     val trigger: Trigger = Trigger.Tap,
+    val audio: String = "",
+    val appearance: Appearance = Appearance.System,
+    val placement: Placement = Placement.Center,
+    val width: Int = 480,
+    val averageFrequency: Boolean = false,
     val fontSize: Int = 16,
 )
 
@@ -24,6 +29,7 @@ data class LearningProfile(
 data class LearningSettings(
     val enabled: Boolean = false,
     val active: String = "Default",
+    val autoUpdate: Boolean = false,
     val overrides: Map<Long, String> = emptyMap(),
     val media: Set<Int> = emptySet(),
     val profiles: List<LearningProfile> = listOf(LearningProfile()),
@@ -44,15 +50,37 @@ data class LearningSettings(
         return copy(active = name, profiles = profiles + profile.copy(name = name, history = emptyList()))
     }
 
+    fun rename(name: String): LearningSettings {
+        require(name.isNotBlank() && profiles.none { it.name != active && it.name.equals(name, true) })
+        return copy(
+            active = name,
+            profiles = profiles.map { if (it.name == active) it.copy(name = name) else it },
+            overrides = overrides.mapValues { if (it.value == active) name else it.value },
+        )
+    }
+
     fun removeActive(): LearningSettings {
         val rest = profiles.filterNot { it.name == active }
         return copy(active = rest.first().name, profiles = rest, overrides = overrides.filterValues { it != active })
     }
 }
 
-data class Dictionary(val id: Long, val title: String, val revision: String, val count: Long)
+data class Dictionary(
+    val id: Long,
+    val title: String,
+    val revision: String,
+    val count: Long,
+    val source: String = "",
+    val categories: String = "",
+    val attribution: String = "",
+)
 
-data class LearningState(val settings: LearningSettings, val books: List<Dictionary>)
+data class LearningState(
+    val settings: LearningSettings,
+    val books: List<Dictionary>,
+    val bytes: Long,
+    val reusable: Long,
+)
 
 data class Word(
     val term: String,
@@ -61,40 +89,20 @@ data class Word(
     val source: String,
     val frequency: List<String>,
     val pitch: List<String>,
+    val formatting: String = "",
+    val bookId: Long = 0,
+    val termTags: String = "",
 )
 
-// Try the literal spelling first. Only show a proposed base form if a dictionary contains it.
-internal fun candidates(query: String, profile: LearningProfile): Set<String> = buildSet {
-    add(query)
-    if (profile.language != "ja" || !profile.deinflect) return@buildSet
-    fun replace(suffix: String, vararg endings: String) {
-        if (query.endsWith(suffix) && query.length > suffix.length) {
-            for (end in endings) add(query.dropLast(suffix.length) + end)
-        }
-    }
-    for (ending in listOf("ます", "ました", "ません", "ませんでした", "ましょう", "たい", "たくない")) {
-        replace(ending, "る")
-        for ((i, kana) in "いきぎしちにびみり".withIndex()) {
-            replace("$kana$ending", "うくぐすつぬぶむる"[i].toString())
-        }
-    }
-    for (ending in listOf("ない", "なかった")) {
-        replace(ending, "る")
-        for ((i, kana) in "わかがさたなばまら".withIndex()) {
-            replace("$kana$ending", "うくぐすつぬぶむる"[i].toString())
-        }
-    }
-    for (ending in listOf("た", "て", "ている", "ていた")) {
-        replace(ending, "る")
-        replace("っ$ending", "う", "つ", "る")
-        replace("い$ending", "く")
-        replace("し$ending", "す")
-        val voiced = (if (ending.first() == 'た') "だ" else "で") + ending.drop(1)
-        replace("ん$voiced", "む", "ぶ", "ぬ")
-        replace("い$voiced", "ぐ")
-    }
-    for (ending in listOf("かった", "くない", "くなかった", "くて")) replace(ending, "い")
-    for (ending in listOf("した", "して", "します", "しました", "しない", "しなかった")) {
-        if (query.endsWith(ending)) add(query.dropLast(ending.length) + "する")
-    }
+enum class Appearance { System, Light, Dark, Ink }
+
+enum class Placement { Top, Center, Bottom }
+
+enum class Catalog(val label: String, val file: String) {
+    Terms("JMdict", "JMdict_english"),
+    Examples("JMdict + examples", "JMdict_english_with_examples"),
+    Kanji("KANJIDIC", "KANJIDIC_english"),
+    ;
+
+    val address get() = "https://github.com/yomidevs/jmdict-yomitan/releases/latest/download/$file"
 }

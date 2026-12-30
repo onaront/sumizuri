@@ -15,7 +15,7 @@
 
 ---
 
-This [Sumizuri](https://github.com/Sumizuri/sumizuri) fork is maintained by [onaront](https://github.com/onaront). In **Settings → Language learning**, enable learning, import a Yomitan v3 ZIP, then try **Word lookup**. Profiles, dictionaries and optional lookup history stay on this device. Title previews are available in settings. The reader and player still use their original controls.
+This [Sumizuri](https://github.com/Sumizuri/sumizuri) fork is maintained by [onaront](https://github.com/onaront). In **Settings → Language learning**, enable learning, install a dictionary or import a Yomitan v3 ZIP, then try **Word lookup**. See the [0.6.1 learning guide](docs/language-learning.md). Profiles, dictionaries and optional lookup history stay on this device. Title previews are available in settings. The reader and player still use their original controls.
 
 Sumizuri is one app for the things you read and watch. Open files from your device, or connect it to sources you choose. It keeps your library, progress and settings, and can sync them between devices through a server you host yourself.
 

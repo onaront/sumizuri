@@ -3,11 +3,7 @@ package com.sumizuri.app.data.learning
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import okio.FileSystem
@@ -16,28 +12,14 @@ import okio.Path.Companion.toPath
 import okio.openZip
 
 private val bank = Regex("""(term|kanji|term_meta|kanji_meta)_bank_[0-9]+\.json""")
-private val JsonElement?.value get() = (this as? JsonPrimitive)?.contentOrNull.orEmpty()
-
-private fun JsonElement?.plain(depth: Int = 0): String {
-    require(depth < 50)
-    return when (this) {
-        is JsonArray -> joinToString("") { it.plain(depth + 1) }
-
-        is JsonObject -> {
-            val body = (get("content") ?: get("text")).plain(depth + 1)
-            when (get("tag").value) {
-                "br" -> "\n"
-                "li" -> "• $body\n"
-                "div", "p", "tr" -> "$body\n"
-                else -> body
-            }
-        }
-
-        else -> value
-    }
-}
-
-internal data class Entry(val term: String, val reading: String, val kind: String, val body: String)
+internal data class Entry(
+    val term: String,
+    val reading: String,
+    val kind: String,
+    val body: String,
+    val formatting: String = "",
+    val tags: String = "",
+)
 
 internal class Yomitan(path: Path) {
     private val zip = FileSystem.SYSTEM.openZip(path)
@@ -47,16 +29,20 @@ internal class Yomitan(path: Path) {
         Json.parseToJsonElement(readUtf8()).jsonObject
     }
     val title = index["title"].value.trim()
+    val attribution = index["attribution"].value.take(4096)
     val revision = index["revision"].value
     init {
         require(title.isNotEmpty() && title.length <= 256)
         require((index["format"] ?: index["version"]).value == "3")
     }
 
-    suspend fun read(write: (Entry) -> Unit) {
+    suspend fun read(progress: (Int) -> Unit, image: (String, ByteArray) -> Unit, write: (Entry) -> Unit) {
         var remaining = 2_000_000_000L
         val context = currentCoroutineContext()
-        for (file in zip.list(root)) {
+        val files = zip.list(root).filter { bank.matches(it.name) }
+        val images = mutableSetOf<String>()
+        for ((index, file) in files.withIndex()) {
+            progress(index * 100 / files.size)
             val type = bank.matchEntire(file.name)?.groupValues?.get(1) ?: continue
             context.ensureActive()
             val bytes = zip.metadata(file).size ?: error("Missing bank size")
@@ -74,8 +60,28 @@ internal class Yomitan(path: Path) {
                 val reading = fields[1].value
                 when (type) {
                     "term" -> {
-                        val body = fields[5].jsonArray.joinToString("\n") { it.plain().trim() }
-                        if (body.isNotBlank()) write(Entry(term, reading, type, body))
+                        val glossary = Glossary(fields[5].jsonArray)
+                        if (glossary.body.isNotBlank()) {
+                            val tags = listOf(
+                                fields[2].value,
+                                fields[3].value,
+                            ).filter { it.isNotBlank() }.joinToString(" ")
+                            write(Entry(term, reading, type, glossary.body, glossary.formatting, tags))
+                            for (name in glossary.images) {
+                                if (!images.add(name) || name.startsWith("/") || ".." in name.split('/')) continue
+                                val local = root / name
+                                val size = zip.metadataOrNull(local)?.size ?: continue
+                                if (size !in 1..4_194_304L || size > remaining) continue
+                                remaining -= size
+                                image(
+                                    name,
+                                    zip.read(local) {
+                                        require(!request(size + 1))
+                                        readByteArray()
+                                    },
+                                )
+                            }
+                        }
                     }
 
                     "kanji" -> write(

@@ -1,0 +1,30 @@
+# Language learning in 0.6.1
+
+Open **Settings → Language learning** and turn on **Enable language learning**. The new dictionary is available in **Word lookup** on this page. The original reader and player controls are unchanged.
+
+## First lookup
+
+1. Under **Dictionaries**, install **JMdict** or **JMdict + examples**. Choose one to avoid duplicate entries. Add **KANJIDIC** for individual kanji.
+2. Under **Word lookup**, enter **食べさせられませんでした** and tap **Look up**. The Japanese profile tries the spelling you entered first, then possible base forms such as **食べる**.
+3. Tap a word in a definition to look it up. **Back** returns to the previous result. You can change the gesture to long press, hover or Shift + click. Choose **Off** to select definition text instead.
+
+The catalog downloads English-language [Yomitan editions](https://github.com/yomidevs/jmdict-yomitan) of [EDRDG dictionaries](https://www.edrdg.org/). See **Attribution** under an installed dictionary for its source information. Automatic checks are optional and run when the learning page opens. You can also check a catalog dictionary manually.
+
+## Local dictionaries and profiles
+
+Use **Import Yomitan ZIP** for version 3 term, kanji, frequency or pitch dictionaries. Each ZIP is installed separately. Cancellation during import rolls back the current dictionary. Replacing a dictionary with the same title preserves profile selections.
+
+Existing 0.6.0 entries remain searchable. Reimport the original ZIP to add formatting, images and attribution that 0.6.0 did not retain. Banks can be up to 16 MiB each. The viewer supports native text styles, lists, cross-references and local images up to 4 MiB each. It does not load external dictionary images or run web code.
+
+Each learning profile has its own enabled dictionaries, priority order, lookup preferences and optional history. **Rename active profile** preserves title assignments. Choose a library title to preview the assigned profile. **Exit preview** returns to the active profile.
+
+Deleting a dictionary removes it from all learning profiles. SQLite reuses the space for future imports. **Reclaim unused space** shrinks the file and may require extra free space while it runs.
+
+## Reading the results
+
+- **Frequency** shows dictionary values. For sources that report numeric ranks, you can enable the arithmetic mean. Different source corpora may rank the same word differently.
+- **Pitch accent** shows the supplied accent position. The line indicates high and low pitch. The final circle represents a following particle.
+- **Popup layout** controls the width, position and color scheme. The e-ink option uses high contrast.
+- **Pronunciation** starts off disabled. Choosing JapanesePod101 or a custom HTTPS audio endpoint allows **Listen** to request audio for a word. The provider receives the word or reading included in the URL. For a custom provider, use a direct audio URL with `{term}` and/or `{reading}` placeholders. Each value is URL encoded. Avoid credentials in the URL.
+
+Dictionary searches and history stay on this device. The learning database is separate from the library backup. Keep your original ZIPs.

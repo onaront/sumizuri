@@ -5,6 +5,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -30,6 +31,19 @@ class LearningStore(private val path: String) {
                 db.execSQL("CREATE INDEX IF NOT EXISTS kana ON entries(reading,book)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS source ON entries(book)")
                 db.execSQL("BEGIN IMMEDIATE")
+                if (db.prepare("PRAGMA user_version").use {
+                        it.step()
+                        it.getLong(0)
+                    } == 0L
+                ) {
+                    db.execSQL("ALTER TABLE entries ADD COLUMN formatting TEXT NOT NULL DEFAULT ''")
+                    db.execSQL("ALTER TABLE entries ADD COLUMN tags TEXT NOT NULL DEFAULT ''")
+                    db.execSQL(
+                        "CREATE TABLE info (book INTEGER PRIMARY KEY, origin TEXT, categories TEXT, attribution TEXT)",
+                    )
+                    db.execSQL("CREATE TABLE images (book INTEGER, name TEXT, content BLOB, PRIMARY KEY(book,name))")
+                    db.execSQL("PRAGMA user_version=1")
+                }
                 val result = db.action()
                 db.execSQL("COMMIT")
                 result
@@ -50,12 +64,36 @@ class LearningStore(private val path: String) {
 
     private fun SQLiteConnection.snapshot(): LearningState {
         val settings = preferences()
-        val books = prepare("SELECT id,title,revision,total FROM books ORDER BY id").use {
+        val books = prepare(
+            "SELECT id,title,revision,total,coalesce(origin,''),coalesce(categories,''),coalesce(attribution,'') FROM books LEFT JOIN info ON info.book=books.id ORDER BY id",
+        ).use {
             buildList {
-                while (it.step()) add(Dictionary(it.getLong(0), it.getText(1), it.getText(2), it.getLong(3)))
+                while (it.step()) {
+                    add(
+                        Dictionary(
+                            it.getLong(0),
+                            it.getText(1),
+                            it.getText(2),
+                            it.getLong(3),
+                            it.getText(4),
+                            it.getText(5),
+                            it.getText(6),
+                        ),
+                    )
+                }
             }
         }
-        return LearningState(settings, books.sortedWith(orderFor(settings.profile)))
+        fun pragma(name: String) = prepare("PRAGMA $name").use {
+            it.step()
+            it.getLong(0)
+        }
+        val page = pragma("page_size")
+        return LearningState(
+            settings,
+            books.sortedWith(orderFor(settings.profile)),
+            page * pragma("page_count"),
+            page * pragma("freelist_count"),
+        )
     }
 
     private fun orderFor(profile: LearningProfile): Comparator<Dictionary> {
@@ -65,13 +103,32 @@ class LearningStore(private val path: String) {
 
     suspend fun load() = access { snapshot() }
 
+    // Deleted pages are reusable without compaction. VACUUM is explicit because it
+    // needs temporary disk space and may take a while on a large collection.
+    suspend fun compact() = withContext(Dispatchers.IO) {
+        lock.withLock {
+            BundledSQLiteDriver().open(path).use { db ->
+                db.execSQL("VACUUM")
+                db.snapshot()
+            }
+        }
+    }
+
     suspend fun change(edit: (LearningSettings) -> LearningSettings) = access {
         save(edit(preferences()))
         snapshot()
     }
 
-    suspend fun remove(id: Long) = access {
+    // Measure storage after commit because SQLite may reclaim deleted pages at commit time.
+    private suspend fun modify(action: suspend SQLiteConnection.() -> Unit): LearningState {
+        access(action)
+        return load()
+    }
+
+    suspend fun remove(id: Long) = modify {
         execSQL("DELETE FROM entries WHERE book=$id")
+        execSQL("DELETE FROM info WHERE book=$id")
+        execSQL("DELETE FROM images WHERE book=$id")
         execSQL("DELETE FROM books WHERE id=$id")
         val settings = preferences()
         save(
@@ -79,40 +136,72 @@ class LearningStore(private val path: String) {
                 profiles = settings.profiles.map { it.copy(order = it.order - id, disabled = it.disabled - id) },
             ),
         )
-        snapshot()
     }
 
-    suspend fun importDictionary(path: Path) = access {
+    suspend fun image(book: Long, name: String): ByteArray? = access {
+        prepare("SELECT content FROM images WHERE book=? AND name=?").use {
+            it.bindLong(1, book)
+            it.bindText(2, name)
+            if (it.step()) it.getBlob(0) else null
+        }
+    }
+
+    suspend fun importDictionary(path: Path, source: Catalog? = null, progress: (Int) -> Unit = {}) = modify {
         val archive = Yomitan(path)
+        // The upstream JMdict variants share a dated title. Catalog names must remain
+        // distinct across variants and stable across revisions.
+        val title = source?.let { "${it.label} (English)" } ?: archive.title
         prepare(
             "INSERT INTO books(title,revision,total) VALUES(?,?,0) ON CONFLICT(title) DO UPDATE SET revision=excluded.revision",
         ).use {
-            it.bindText(1, archive.title)
+            it.bindText(1, title)
             it.bindText(2, archive.revision)
             it.step()
         }
         val id = prepare("SELECT id FROM books WHERE title=?").use {
-            it.bindText(1, archive.title)
+            it.bindText(1, title)
             check(it.step())
             it.getLong(0)
         }
         execSQL("DELETE FROM entries WHERE book=$id")
+        execSQL("DELETE FROM info WHERE book=$id")
+        execSQL("DELETE FROM images WHERE book=$id")
         var count = 0L
-        prepare("INSERT INTO entries VALUES(?,?,?,?,?)").use { insert ->
-            archive.read {
-                insert.bindLong(1, id)
-                insert.bindText(2, it.term)
-                insert.bindText(3, it.reading)
-                insert.bindText(4, it.kind)
-                insert.bindText(5, it.body)
-                insert.step()
-                insert.reset()
-                count++
+        val categories = mutableSetOf<String>()
+        prepare("INSERT INTO images VALUES(?,?,?)").use { picture ->
+            prepare("INSERT INTO entries VALUES(?,?,?,?,?,?,?)").use { insert ->
+                archive.read(progress, { name, bytes ->
+                    picture.bindLong(1, id)
+                    picture.bindText(2, name)
+                    picture.bindBlob(3, bytes)
+                    picture.step()
+                    picture.reset()
+                }) {
+                    categories.add(it.kind)
+                    insert.bindLong(1, id)
+                    insert.bindText(2, it.term)
+                    insert.bindText(3, it.reading)
+                    insert.bindText(4, it.kind)
+                    insert.bindText(5, it.body)
+                    insert.bindText(6, it.formatting)
+                    insert.bindText(7, it.tags)
+                    insert.step()
+                    insert.reset()
+                    count++
+                }
             }
         }
         require(count > 0)
+        prepare("INSERT INTO info VALUES(?,?,?,?)").use {
+            it.bindLong(1, id)
+            it.bindText(2, source?.file.orEmpty())
+            it.bindText(3, categories.joinToString(","))
+            it.bindText(4, archive.attribution)
+            it.step()
+        }
+        progress(100)
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
         execSQL("UPDATE books SET total=$count WHERE id=$id")
-        snapshot()
     }
 
     suspend fun lookup(input: String): List<Word> = search(input, false).second
@@ -131,6 +220,10 @@ class LearningStore(private val path: String) {
         val query = input.trim()
         if (!settings.enabled || query.isEmpty() || query.length > 128) return@access query to emptyList()
         val active = books.filterNot { it.id in profile.disabled }.sortedWith(orderFor(profile))
+        val metadataBooks = active.filter {
+            it.categories.isEmpty() || "freq" in it.categories ||
+                "pitch" in it.categories
+        }
         val result = mutableListOf<Word>()
         val seen = mutableSetOf<Entry>()
         var matched = query
@@ -143,7 +236,7 @@ class LearningStore(private val path: String) {
                     if (result.size >= profile.limit) break
                     prepare(
                         """
-                    SELECT term,reading,kind,body FROM entries
+                    SELECT term,reading,kind,body,formatting,tags FROM entries
                     WHERE rowid IN (
                         SELECT rowid FROM entries WHERE term=?1 AND book=?3
                         UNION SELECT rowid FROM entries WHERE reading=?2 AND book=?3
@@ -159,10 +252,18 @@ class LearningStore(private val path: String) {
                             if (!seen.add(row)) continue
                             val freq = mutableListOf<String>()
                             val pitch = mutableListOf<String>()
-                            if (profile.frequency || profile.pitch) {
-                                metadata(row, active, profile, freq, pitch)
+                            if (metadataBooks.isNotEmpty() && (profile.frequency || profile.pitch)) {
+                                metadata(row, metadataBooks, profile, freq, pitch)
                             }
-                            result.add(Word(row.term, row.reading, row.body, book.title, freq, pitch))
+                            result.add(
+                                Word(
+                                    row.term, row.reading, row.body, book.title, freq, pitch,
+                                    it.getText(
+                                        4,
+                                    ),
+                                    book.id, it.getText(5),
+                                ),
+                            )
                         }
                     }
                 }
@@ -188,7 +289,7 @@ class LearningStore(private val path: String) {
         pitch: MutableList<String>,
     ) {
         prepare(
-            "SELECT kind,body FROM entries WHERE term=? AND book=? AND (reading='' OR reading=?) AND kind IN ('freq','pitch') LIMIT 20",
+            "SELECT kind,body FROM entries INDEXED BY spelling WHERE term=? AND book=? AND (reading='' OR reading=?) AND kind IN ('freq','pitch') LIMIT 20",
         ).use {
             for (book in books) {
                 it.bindText(1, row.term)

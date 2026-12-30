@@ -10,6 +10,7 @@ import com.sumizuri.app.data.LocalAppContainer
 import com.sumizuri.app.data.learning.LearningSettings
 import com.sumizuri.app.data.learning.LearningState
 import com.sumizuri.app.data.learning.Trigger
+import com.sumizuri.app.feature.learning.LookupPopup
 import com.sumizuri.app.feature.settings.JumpSection
 import com.sumizuri.app.feature.settings.SettingsPageFrame
 import com.sumizuri.app.shared.resources.*
@@ -22,6 +23,7 @@ import com.sumizuri.app.ui.kit.setting.ChoiceSetting
 import com.sumizuri.app.ui.kit.setting.SettingsSection
 import com.sumizuri.app.ui.kit.setting.SwitchSetting
 import com.sumizuri.app.ui.language.stringResource
+import com.sumizuri.app.ui.text.byteSizeText
 
 @Composable
 internal fun LanguageLearningRoute(onBack: () -> Unit) {
@@ -35,7 +37,7 @@ internal fun LanguageLearningRoute(onBack: () -> Unit) {
         subtitle = Res.string.settings_language_learning_hint,
         jumps = if (state == null) emptyList() else sections,
     ) {
-        if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (model.busy && model.progress == null) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (state != null) {
             JumpSection(sections[0]) { General(state.settings, model) }
             JumpSection(sections[1]) { Dictionaries(state, model) }
@@ -44,6 +46,7 @@ internal fun LanguageLearningRoute(onBack: () -> Unit) {
             ActionButton(Res.string.learn_retry, model::load)
         }
     }
+    model.progress?.let { TransferDialog(it, model::cancel) }
     model.error?.let {
         AppDialog(
             onDismissRequest = model::dismiss,
@@ -51,7 +54,13 @@ internal fun LanguageLearningRoute(onBack: () -> Unit) {
             confirmButton = { TextButton(model::dismiss) { Text(stringResource(Res.string.close)) } },
         )
     }
-    if (state != null) model.results?.let { words -> LookupResults(words, state.settings.forTitle(model.title?.id, model.title?.kind).profile, model) }
+    if (state != null) model.results?.let { words ->
+        LookupPopup(
+            words, state.settings.forTitle(model.title?.id, model.title?.kind).profile,
+            model.query, model.store::image, model::dismiss,
+            if (model.canGoBack) model::back else null,
+        ) { text, prefix -> model.search(text, nested = true, prefix = prefix) }
+    }
 }
 
 @Composable
@@ -78,6 +87,12 @@ private fun General(settings: LearningSettings, model: LearningViewModel) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppTextField(name, { name = it.take(48) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(Res.string.learn_profile_name)) })
                 ActionButton(Res.string.learn_create, { model.change { it.create(name.trim()) } }, enabled = !model.busy && name.isNotBlank() && settings.profiles.none { it.name.equals(name.trim(), true) })
+                TextButton({
+                    model.change { it.rename(name.trim()) }
+                }, enabled = !model.busy && name.isNotBlank() && name.trim() != settings.active &&
+                    settings.profiles.none { it.name != settings.active && it.name.equals(name.trim(), true) }) {
+                    Text(stringResource(Res.string.learn_rename))
+                }
                 if (settings.profiles.size > 1) {
                     TextButton({ deleting = true }, enabled = !model.busy) { Text(stringResource(Res.string.learn_remove_profile)) }
                 }
@@ -103,7 +118,18 @@ private fun Dictionaries(state: LearningState, model: LearningViewModel) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(Res.string.learn_import_hint), style = MaterialTheme.typography.bodyMedium)
                 ActionButton(Res.string.learn_import, pick, enabled = !model.busy)
-                if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (model.busy && model.progress == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+        }
+    }
+    CatalogSection(state, model)
+    SettingsSection(Res.string.learn_storage) {
+        padded {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(Res.string.learn_space, byteSizeText(state.bytes), byteSizeText(state.reusable)))
+                if (state.reusable > 0) {
+                    ActionButton(Res.string.learn_compact, model::compact, enabled = !model.busy)
+                }
             }
         }
     }
@@ -114,7 +140,7 @@ private fun Dictionaries(state: LearningState, model: LearningViewModel) {
                 row {
                     SwitchSetting(book.title, book.id !in profile.disabled, { enabled ->
                         model.edit { it.copy(disabled = if (enabled) it.disabled - book.id else it.disabled + book.id) }
-                    }, listOf(book.revision, stringResource(Res.string.learn_count, book.count.toString())).filter { it.isNotBlank() }.joinToString(" · "), enabled = !model.busy)
+                    }, listOf(book.revision, categoryNames(book.categories), stringResource(Res.string.learn_count, book.count.toString())).filter { it.isNotBlank() }.joinToString(" · "), enabled = !model.busy)
                 }
                 padded {
                     FlowRow {
@@ -124,6 +150,7 @@ private fun Dictionaries(state: LearningState, model: LearningViewModel) {
                     }
                 }
             }
+            if (book.attribution.isNotBlank()) Attribution(book.attribution)
             if (deleting) ConfirmDialog(
                 stringResource(Res.string.learn_remove_book, book.title),
                 stringResource(Res.string.learn_remove_book_hint),
@@ -177,6 +204,7 @@ private fun Lookup(state: LearningState, model: LearningViewModel) {
             SwitchSetting(Res.string.learn_history, profile.remember, { value -> model.edit { it.copy(remember = value) } }, Res.string.learn_history_hint, enabled = !model.busy)
         }
     }
+    if (title == null) PopupSettings(profile, model)
     if (title == null && profile.history.isNotEmpty()) SettingsSection(Res.string.learn_recent) {
         padded {
             Column {
