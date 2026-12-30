@@ -50,6 +50,9 @@ class PlayerPrefsRepository(private val db: AppDatabase) {
             resume = saved.flag("resume", usual.resume),
             aspect = saved.choice("aspect", usual.aspect),
             ambient = saved.flag("ambient", usual.ambient),
+            keepPlaying = saved.flag("keepPlaying", usual.keepPlaying),
+            skipTimes = saved.flag("skipTimes", usual.skipTimes),
+            autoSkip = saved.flag("autoSkip", usual.autoSkip),
         )
     }
 
@@ -78,5 +81,8 @@ class PlayerPrefsRepository(private val db: AppDatabase) {
         "resume" to p.resume.toString(),
         "aspect" to p.aspect.name,
         "ambient" to p.ambient.toString(),
+        "keepPlaying" to p.keepPlaying.toString(),
+        "skipTimes" to p.skipTimes.toString(),
+        "autoSkip" to p.autoSkip.toString(),
     )
 }

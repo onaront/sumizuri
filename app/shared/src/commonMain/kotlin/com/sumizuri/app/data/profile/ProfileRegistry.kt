@@ -1,5 +1,6 @@
 package com.sumizuri.app.data.profile
 
+import com.sumizuri.app.core.Lock
 import com.sumizuri.app.core.quietly
 import com.sumizuri.app.data.storage.places.PlaceFiles
 import com.sumizuri.app.data.storage.places.Places
@@ -128,17 +129,20 @@ class ProfileRegistry(
     fun fileNameFor(name: String, others: List<Profile>, own: String? = null): String =
         profileFileName(name, others.mapNotNull { it.file } + leftoverFileNames(profilesFolder, own, system))
 
-    private fun change(edit: (RegistryState) -> RegistryState) {
+    // One change at a time, so two at once neither write over each other nor share the file on its way.
+    private val changing = Lock()
+
+    private fun change(edit: (RegistryState) -> RegistryState) = changing.withLock {
         val next = edit(mutable.value)
         save(next)
         mutable.value = next
     }
 
     // Puts a profile at the end of the list, with a file that already exists.
-    fun add(name: String, avatar: String?, file: String): Profile {
+    fun add(name: String, avatar: String?, file: String): Profile = changing.withLock {
         val profile = Profile(mutable.value.profiles.maxOf { it.id } + 1, name, avatar, nowMillis(), file)
         change { it.copy(profiles = it.profiles + profile) }
-        return profile
+        profile
     }
 
     fun rename(id: Long, name: String) = change { now ->
@@ -163,13 +167,16 @@ class ProfileRegistry(
     fun setActive(id: Long) = change { it.copy(activeId = id) }
 
     // Takes a profile off the list and gives it back, or null when it is the only one. Its files are for the caller to remove.
-    fun remove(id: Long): Profile? {
+    fun remove(id: Long): Profile? = changing.withLock {
         val now = mutable.value
-        val doomed = now.profiles.firstOrNull { it.id == id } ?: return null
-        if (now.profiles.size <= 1) return null
-        val rest = now.profiles.filter { it.id != id }
-        change { it.copy(profiles = rest, activeId = if (it.activeId == id) rest.first().id else it.activeId) }
-        return doomed
+        val doomed = now.profiles.firstOrNull { it.id == id }
+        if (doomed != null && now.profiles.size > 1) {
+            val rest = now.profiles.filter { it.id != id }
+            change { it.copy(profiles = rest, activeId = if (it.activeId == id) rest.first().id else it.activeId) }
+            doomed
+        } else {
+            null
+        }
     }
 
     // A path in the avatars folder for a new picture.

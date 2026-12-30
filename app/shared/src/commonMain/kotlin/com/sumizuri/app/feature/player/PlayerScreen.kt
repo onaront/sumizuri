@@ -350,7 +350,7 @@ internal fun PlayerScreen(session: PlayerSession, engine: PlayerEngine, onClose:
                     }
                 }
                 if (failed) {
-                    PlayerFailureView(state, session::solve, session::tryAnotherVideo, session::retry, onClose)
+                    PlayerFailureView(state, session, onClose)
                 } else {
                     androidx.compose.animation.AnimatedVisibility(
                         visible && !small,
@@ -376,7 +376,8 @@ internal fun PlayerScreen(session: PlayerSession, engine: PlayerEngine, onClose:
                         PlayerLogPanel(session.log, name)
                     }
                 }
-                if (!failed && picker == null) {
+                // The small window of a phone takes no taps of ours, so these stay off its picture.
+                if (!failed && picker == null && !(small && touchPlayer)) {
                     PlayerCornerButtons(state, player, visible && !small, restRoom, prefs.skipSeconds, ::skipMarker, {
                         seekBy(prefs.skipSeconds * 1000L)
                         flash = Icons.Rounded.FastForward to Alignment.Center

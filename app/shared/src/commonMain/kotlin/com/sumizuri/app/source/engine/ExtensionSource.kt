@@ -17,8 +17,6 @@ import com.sumizuri.app.source.jar.LazyPage
 import com.sumizuri.app.source.map
 import com.sumizuri.app.source.model.AgeLimit
 import com.sumizuri.app.source.model.ChapterDates
-import com.sumizuri.app.source.model.CommentPage
-import com.sumizuri.app.source.model.CommentSort
 import com.sumizuri.app.source.model.FilterGroup
 import com.sumizuri.app.source.model.FilterOption
 import com.sumizuri.app.source.model.FilterType
@@ -231,19 +229,6 @@ class ExtensionSource internal constructor(
         }
         return SourceResult.Ok(resolved)
     }
-
-    // Comments are not in the format yet, so the source never says it has them and the comment screens stay hidden.
-    override suspend fun comments(entry: SourceEntry, sort: CommentSort, page: Int): SourceResult<CommentPage> =
-        SourceResult.Err(SourceError.NotImplemented("comments"))
-
-    override suspend fun chapterComments(
-        chapter: SourceChapter,
-        sort: CommentSort,
-        page: Int,
-    ): SourceResult<CommentPage> = SourceResult.Err(SourceError.NotImplemented("comments"))
-
-    override suspend fun commentReplies(commentId: String, page: Int): SourceResult<CommentPage> =
-        SourceResult.Err(SourceError.NotImplemented("comments"))
 
     override suspend fun sourcePreferences(): SourceResult<List<SourcePreference>> =
         SourceResult.Ok(preferencesOf(schema))

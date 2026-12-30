@@ -13,6 +13,7 @@ import com.sumizuri.app.source.engine.open
 import com.sumizuri.app.source.host.SourceHost
 import com.sumizuri.app.source.host.net.HttpHost
 import com.sumizuri.app.source.host.net.ImageHost
+import com.sumizuri.app.source.host.net.siteEngine
 import com.sumizuri.app.source.host.store.CookieStore
 import com.sumizuri.app.source.host.store.HomeNetwork
 import com.sumizuri.app.source.host.store.StorageHost
@@ -27,7 +28,6 @@ import com.sumizuri.app.source.jar.jarsRun
 import com.sumizuri.app.source.repo.EngineKind
 import com.sumizuri.app.source.repo.InstalledSource
 import com.sumizuri.app.source.repo.RepoClient
-import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -38,7 +38,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
-import okio.Path
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -98,7 +97,7 @@ class SourceManager(
     }
 
     // One network engine for every source, made the first time a source starts. Each source still has its own client with its own cookies, but they share the connections and the threads of this one, where each used to start a pool of its own. Made once even when pictures and sources ask for it at the same moment.
-    private val sharedEngine = lazy { HttpClient().engine }
+    private val sharedEngine = lazy { siteEngine() }
 
     private fun engine(): HttpClientEngine = sharedEngine.value
 

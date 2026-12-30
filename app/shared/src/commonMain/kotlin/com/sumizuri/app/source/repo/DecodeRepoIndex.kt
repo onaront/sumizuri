@@ -65,6 +65,10 @@ private fun withMedium(extra: String, medium: String): String {
 // One source of the index. Comics are listed as manga, and anime is an addition of Sumizuri for sources with videos.
 private fun decodeSource(json: JsonObject, base: String): RepoSource {
     val id = json.string("id") ?: throw RepoFormatException("Not a valid repo index, a source has no \"id\"")
+    // The id is a folder of the repo, and names files here too.
+    if (id == "." || id == ".." || id.any { it in "/\\?#" }) {
+        throw RepoFormatException("Not a valid repo index, \"$id\" cannot be the id of a source")
+    }
     val rating = json.string("contentRating")
     val extra = buildJsonObject {
         json["hosts"]?.let { put("hosts", it) }

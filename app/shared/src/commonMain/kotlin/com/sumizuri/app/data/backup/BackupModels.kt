@@ -29,6 +29,12 @@ data class ImportedChapter(
     val season: String? = null,
     val seasonName: String? = null,
     val seasonCoverUrl: String? = null,
+    // How far into the page at that position the reader was, and what the source said of the chapter, from backups of this app.
+    val part: Double? = null,
+    val scanlator: String? = null,
+    val language: String? = null,
+    val volume: Double? = null,
+    val thumbnailUrl: String? = null,
 )
 
 // A title of a backup, with the name of the source it came from and the shelves it was on.
@@ -55,8 +61,14 @@ data class ImportedTitle(
     val genres: List<String> = emptyList(),
     val rating: Double? = null,
     val webUrl: String? = null,
+    val volumesId: String? = null,
+    val ageRating: Int? = null,
+    // The other names of the title, as the app writes them.
+    val altNames: String = "",
     // The trackers the title is linked to, from backups of this app.
     val trackers: List<ImportedTrack> = emptyList(),
+    // The rules the title has of its own, as text.
+    val rules: String = "",
 )
 
 // A shelf of a backup. A rule is only there when the backup had one switched on.

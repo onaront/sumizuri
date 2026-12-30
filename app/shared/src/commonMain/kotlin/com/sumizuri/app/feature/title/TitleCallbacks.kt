@@ -43,6 +43,8 @@ data class TitleCallbacks(
     val onRefresh: () -> Unit,
     val onSolve: () -> Unit,
     val onMigrate: () -> Unit,
+    // Looks for the title on another source, to be read from when its own gives nothing.
+    val onFindOther: () -> Unit = {},
     // Opens the window that changes the details and the cover. The page sets it, since the window is its own.
     val onEdit: () -> Unit = {},
     val onEnableSource: () -> Unit,
@@ -65,6 +67,9 @@ data class TitleCallbacks(
     val onClearFocus: () -> Unit,
     // Opens the titles of a person of the cast on the source.
     val onOpenPerson: (CastMember) -> Unit = {},
+    // Opens a title that goes with this one: one in the library, or a search for one that is not, by its name and kind.
+    val onOpenSaved: (Long) -> Unit = {},
+    val onSearch: (String, Int) -> Unit = { _, _ -> },
     val chapters: ChapterCallbacks,
     val selection: SelectionCallbacks,
     // Saving chapters to the device. A title whose chapters cannot be saved, such as a preview, has none.
@@ -84,7 +89,7 @@ data class DownloadCalls(
 )
 
 // The calls that fit the page as it is. A title whose chapters cannot be saved has no downloads. A title whose source cannot be reached loses the calls that need the source: only its saved chapters open, and saved ones can still be taken off the device.
-fun TitleCallbacks.fitting(state: TitleState): TitleCallbacks {
+fun TitleCallbacks.fitting(state: TitleState, elsewhere: Boolean = false): TitleCallbacks {
     val video = state.title?.kind == Kind.Anime
     val saving = downloads?.takeIf { state.canDownload }?.let {
         if (video) it else it.copy(onChoose = null, onChooseSelected = null)
@@ -94,8 +99,8 @@ fun TitleCallbacks.fitting(state: TitleState): TitleCallbacks {
     return copy(
         onRefresh = {},
         onSolve = {},
-        onContinue = { id -> if (id in saved) onContinue(id) },
-        chapters = chapters.copy(onOpen = { id -> if (id in saved) chapters.onOpen(id) }),
+        onContinue = { id -> if (elsewhere || id in saved) onContinue(id) },
+        chapters = chapters.copy(onOpen = { id -> if (elsewhere || id in saved) chapters.onOpen(id) }),
         downloads = saving?.copy(
             onDownload = null,
             onDownloadSelected = null,

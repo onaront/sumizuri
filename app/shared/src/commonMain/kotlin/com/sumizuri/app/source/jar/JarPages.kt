@@ -1,7 +1,6 @@
 package com.sumizuri.app.source.jar
 
 import com.notakari.hashiri.net.HttpRequest
-import com.sumizuri.app.source.SourceError
 import com.sumizuri.app.source.SourceResult
 import com.sumizuri.app.source.engine.ResultParser
 import com.sumizuri.app.source.host.SourceHost

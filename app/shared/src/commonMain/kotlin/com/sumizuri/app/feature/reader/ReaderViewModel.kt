@@ -5,6 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.sumizuri.app.core.log.AppLog
 import com.sumizuri.app.data.download.AutoDownloads
 import com.sumizuri.app.data.download.Downloader
+import com.sumizuri.app.data.elsewhere.ElsewhereState
+import com.sumizuri.app.data.elsewhere.OtherSources
+import com.sumizuri.app.data.elsewhere.OtherTitle
 import com.sumizuri.app.data.library.CoverFiles
 import com.sumizuri.app.data.library.LibraryRepository
 import com.sumizuri.app.data.model.ChapterPlace
@@ -54,6 +57,7 @@ class ReaderViewModel(
     private val downloads: Downloader,
     private val auto: AutoDownloads,
     private val covers: CoverFiles,
+    private val others: OtherSources,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(ReaderState())
     val state: StateFlow<ReaderState> = mutableState
@@ -61,6 +65,12 @@ class ReaderViewModel(
     private var place: ChapterPlace? = null
     private var source: Source? = null
     private var installed: InstalledSource? = null
+
+    // Reads the chapter from another source when its own gives none.
+    private val elsewhere = ReaderElsewhere(others, mutableState) { here, shown, headers ->
+        show(here, shown, installed?.baseUrl.orEmpty(), headers)
+    }
+    private var loadJob: Job? = null
 
     private val places = PlaceKeeper(library, auto, viewModelScope)
     private var appending = false
@@ -74,6 +84,8 @@ class ReaderViewModel(
     fun onLeave() {
         places.flush()
         auto.onReaderLeft()
+        // A search of the other sources is for the person who waits for it.
+        if (mutableState.value.elsewhere.looking) loadJob?.cancel()
     }
 
     // Called when the app goes out of sight, since the system may end it there.
@@ -89,7 +101,7 @@ class ReaderViewModel(
         mutableState.value = ReaderState()
         chapterList?.cancel()
         settingsJob?.cancel()
-        viewModelScope.launch { load() }
+        startLoad { load() }
     }
 
     // The shapes of some pages of the chapter, which tell a long strip from pages. None when they could not be read, so it is tried again with the next chapter.
@@ -163,7 +175,27 @@ class ReaderViewModel(
 
     fun onRetry() {
         mutableState.update { it.copy(loading = true, message = null, challengeUrl = null) }
-        viewModelScope.launch { load() }
+        // Asking again means its own source, not the one it was read from in the meantime.
+        place?.let { others.forgetLeaning(it.titleId) }
+        startLoad { load() }
+    }
+
+    private fun startLoad(work: suspend () -> Unit) {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch { work() }
+    }
+
+    // Looks for the chapter on the other sources because the person asked for it, or reads it from a match they picked.
+    fun onLookElsewhere() {
+        val here = place ?: return
+        val now = mutableState.value
+        val message = now.message ?: return
+        startLoad { elsewhere.look(here, message, now.challengeUrl) }
+    }
+
+    fun onPickElsewhere(picked: OtherTitle) {
+        val here = place ?: return
+        startLoad { elsewhere.pick(here, picked) }
     }
 
     // Called each time the reader moves, with the place they are at.
@@ -192,12 +224,12 @@ class ReaderViewModel(
         val segment = (if (many) now.segments.at(spot.reached) else now.segments.firstOrNull()) ?: return
         val left = if (many) segment.count - 1 - (spot.reached - segment.start) else spot.left
         val next = segment.nextId ?: return
-        val opened = source ?: return
+        if (source == null && elsewhere.reading == null) return
         if (left > ReadNextWithin || !readAhead.add(segment.chapterId)) return
         viewModelScope.launch {
             val here = library.chapterPlace(next) ?: return@launch
             if (savedChapterPages(downloads, here.titleId, here.id) != null) return@launch
-            loadChapterPages(opened, here.url, here.kind, here.sourceId, name = here.name)
+            pagesFromSource(here)
         }
     }
 
@@ -223,15 +255,7 @@ class ReaderViewModel(
         val loaded = savedChapterPages(downloads, here.titleId, here.id)
             ?.takeIf { lockNoteOf(here.name, it) == null }
             ?.let { ChapterLoad.Pages(it) }
-            ?: source?.let { opened ->
-                loadChapterPages(
-                    opened,
-                    here.url,
-                    here.kind,
-                    here.sourceId,
-                    name = here.name,
-                ) as? ChapterLoad.Pages
-            }
+            ?: pagesFromSource(here) as? ChapterLoad.Pages
             ?: return
         mutableState.update {
             // Pictures and words do not mix in one scroll.
@@ -243,9 +267,16 @@ class ReaderViewModel(
         }
     }
 
+    // The pages of a chapter from the source the title is read from now, its own or the other one.
+    private suspend fun pagesFromSource(here: ChapterPlace): ChapterLoad? {
+        elsewhere.reading?.let { return elsewhere.pagesOf(it, here) }
+        return source?.let { loadChapterPages(it, here.url, here.kind, here.sourceId, name = here.name) }
+    }
+
     private suspend fun load() {
         val here = library.chapterPlace(chapterId) ?: return fail(fixed(Res.string.reader_chapter_gone))
         place = here
+        elsewhere.start()
         auto.onOpened(here.titleId, here.id)
         settingsJob?.cancel()
         settingsJob = viewModelScope.launch {
@@ -268,6 +299,7 @@ class ReaderViewModel(
                 coverUrl = here.coverUrl,
                 sourceId = here.sourceId,
                 kind = here.kind,
+                elsewhere = ElsewhereState(),
                 chapterName = here.name?.takeIf { name -> name.isNotBlank() },
                 chapterNumber = here.number,
                 previousId = here.previousId,
@@ -301,10 +333,14 @@ class ReaderViewModel(
             }
             return
         }
-        if (found == null) return fail(fixed(Res.string.reader_source_missing))
-        if (!found.enabled) return fail(fixed(Res.string.reader_source_off))
+        // A title whose own source failed a moment ago goes on where it was read since.
+        elsewhere.ownName = found?.name
+        if (elsewhere.goOn(here)) return
+        if (found == null) return elsewhere.giveUp(here, fixed(Res.string.reader_source_missing))
+        if (!found.enabled) return elsewhere.giveUp(here, fixed(Res.string.reader_source_off))
         val opened = when (val result = manager.open(found)) {
-            is SourceResult.Err -> return fail(
+            is SourceResult.Err -> return elsewhere.giveUp(
+                here,
                 ReaderMessage.Detail(result.error.message),
                 (result.error as? SourceError.Challenge)?.url,
             )
@@ -313,7 +349,7 @@ class ReaderViewModel(
         }
         useSource(here, found, opened)
         val shown = when (val loaded = loadChapterPages(opened, here.url, here.kind, here.sourceId, name = here.name)) {
-            is ChapterLoad.Failed -> return fail(loaded.message, loaded.challengeUrl)
+            is ChapterLoad.Failed -> return elsewhere.giveUp(here, loaded.message, loaded.challengeUrl)
             is ChapterLoad.Pages -> loaded.pages
         }
         show(here, shown, found.baseUrl, pictureHeaders(found, shown.firstNotNullOfOrNull { it.imageUrl }))

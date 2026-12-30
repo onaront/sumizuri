@@ -91,12 +91,14 @@ suspend fun applyPair(pack: PairPackage, place: PairPlace): PairResult {
 
 // Signs in the way the sync page does, with the password the phone sent, so this TV gets a session of its own and opens the account key itself.
 private suspend fun signIn(sync: PairSync, place: PairPlace): String {
+    // The address came from another device, so it is held to the same rules as one typed here.
+    val server = SyncClient.addressOf(sync.server)
     val client = SyncClient()
-    val info = client.info(sync.server)
-    val salt = client.salt(sync.server, sync.username.trim())
+    val info = client.info(server)
+    val salt = client.salt(server, sync.username.trim())
     val keys = withContext(Dispatchers.Default) { AccountKeys.signInKeys(sync.password, salt) }
     val signed = client.signin(
-        sync.server,
+        server,
         SigninRequest(
             sync.username.trim(),
             SyncCrypto.base64(keys.proof),
@@ -108,7 +110,7 @@ private suspend fun signIn(sync: PairSync, place: PairPlace): String {
         AccountKeys.openAccountKey(keys.unlock, signed.keyByPassword) ?: error("The account key could not be opened.")
     place.accounts.save(
         SyncAccount(
-            sync.server,
+            server,
             info.name,
             signed.userId,
             signed.username,

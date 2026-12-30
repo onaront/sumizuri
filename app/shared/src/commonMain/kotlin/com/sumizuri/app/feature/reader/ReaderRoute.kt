@@ -38,6 +38,7 @@ fun ReaderRoute(
             container.downloads,
             container.autoDownloads,
             container.coverFiles,
+            container.others,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -51,6 +52,8 @@ fun ReaderRoute(
             onJump = viewModel::onJump,
             onRetry = viewModel::onRetry,
             onSolve = viewModel::onSolve,
+            onLookElsewhere = viewModel::onLookElsewhere,
+            onPickElsewhere = viewModel::onPickElsewhere,
             onOpenChapter = onOpenChapter,
             onBack = onBack,
             onAspects = viewModel::onAspects,

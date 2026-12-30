@@ -18,8 +18,8 @@ import com.sumizuri.app.source.host.store.StorageHost
 import kotlin.concurrent.Volatile
 import com.notakari.hashiri.runtime.LogLevel as LineLevel
 
-// How the app wants its requests made. No name of a browser is made up, and a bot check nobody passed is an error the screens can show.
-internal val AppRules = HttpRules(userAgent = null, failOnCheck = true)
+// How the app wants its requests made. No name of a browser is made up, and a bot check nobody passed is an error the screens can show. The time limit counts the wait in the queue of the site too, so it is longer than the one of the network.
+internal val AppRules = HttpRules(userAgent = null, failOnCheck = true, timeoutMillis = 90_000)
 
 // The same for the app's own reads, which are never answered from an earlier one.
 internal val FreshRules = AppRules.copy(cacheMillis = 0)

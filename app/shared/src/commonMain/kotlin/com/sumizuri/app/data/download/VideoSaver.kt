@@ -10,6 +10,8 @@ import com.sumizuri.app.playback.hls.isHls
 import com.sumizuri.app.shared.resources.Res
 import com.sumizuri.app.shared.resources.download_err_no_quality
 import com.sumizuri.app.shared.resources.download_err_video_status
+import com.sumizuri.app.source.host.net.QueuesBySite
+import com.sumizuri.app.source.host.net.restedLately
 import com.sumizuri.app.source.model.SourceVideo
 import com.sumizuri.app.ui.language.getString
 import io.ktor.client.HttpClient
@@ -58,13 +60,18 @@ private const val HlsMark = "#EXTM3U"
 // A server too slow to save from, so the next one is tried.
 class TooSlow(message: String) : Exception(message)
 
-// The bytes saved so far, read by the watch on the speed while the saving writes it.
-private class Meter {
+// The bytes saved so far and the address asked last, read by the watch on the speed while the saving writes them.
+private class Meter(var url: String) {
     var bytes = 0L
 }
 
 // The client videos are saved with. A whole file may take minutes, so only a stalled connection gives up.
-private val http = lazy { HttpClient { install(HttpTimeout) { socketTimeoutMillis = 60_000 } } }
+private val http = lazy {
+    HttpClient {
+        install(QueuesBySite)
+        install(HttpTimeout) { socketTimeoutMillis = 60_000 }
+    }
+}
 
 // The address of a file on the device as the players take it, with the slashes of Windows turned around.
 internal fun fileAddress(path: String): String = "file:///" + path.replace('\\', '/').removePrefix("/")
@@ -104,7 +111,7 @@ internal suspend fun saveVideo(
     atOnce: Int,
     progress: suspend (done: Int, total: Int, bytes: Long) -> Unit,
 ): SavedVideo = coroutineScope {
-    val meter = Meter()
+    val meter = Meter(video.url)
     // Gives up on the server when it sends too little over a window, so the episode is asked of the next one.
     val watch = launch {
         var before = 0L
@@ -112,7 +119,7 @@ internal suspend fun saveVideo(
             delay(SlowWindowMs.milliseconds)
             val sent = meter.bytes - before
             before = meter.bytes
-            if (sent < SlowBytesPerSecond * SlowWindowMs / 1000) {
+            if (sent < SlowBytesPerSecond * SlowWindowMs / 1000 && !restedLately(meter.url, SlowWindowMs)) {
                 throw TooSlow("${hostOf(video.url)} sent ${sent / 1024} KB in ${SlowWindowMs / 1000} s")
             }
         }
@@ -239,6 +246,7 @@ private suspend fun fetchAll(
             .map { part ->
                 async {
                     gate.withPermit {
+                        meter.url = part.url
                         val bytes = bytes(part.url, headers)
                         withContext(Dispatchers.IO) { PlaceFiles.write(folder / part.name) { write(bytes) } }
                         counting.withLock {
@@ -270,6 +278,7 @@ private suspend fun stream(
     val fs = PlaceFiles
     var done = 0L
     var cuts = 0
+    meter.url = url
     while (true) {
         try {
             http.value

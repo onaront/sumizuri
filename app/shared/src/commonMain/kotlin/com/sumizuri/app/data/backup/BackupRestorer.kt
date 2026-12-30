@@ -1,5 +1,7 @@
 package com.sumizuri.app.data.backup
 
+import com.sumizuri.app.data.library.RuleRepository
+import com.sumizuri.app.data.model.rules.OwnRules
 import com.sumizuri.app.data.lists.applyListMarks
 import com.sumizuri.app.data.lists.listMarksOf
 
@@ -8,6 +10,7 @@ import androidx.room3.withWriteTransaction
 import com.sumizuri.app.core.log.AppLog
 import com.sumizuri.app.data.db.AppDatabase
 import com.sumizuri.app.data.db.chapter.ChapterEntity
+import com.sumizuri.app.data.db.cookie.CookieEntity
 import com.sumizuri.app.data.db.progress.ProgressEntity
 import com.sumizuri.app.data.db.setting.SettingEntity
 import com.sumizuri.app.data.db.title.TitleEntity
@@ -28,6 +31,7 @@ class BackupRestorer(
     private val shelves: CategoryRepository,
     private val sources: SourceRepository,
     private val carry: ChapterCarry,
+    private val rules: RuleRepository,
 ) {
     suspend fun restore(backup: ImportedBackup, onProgress: (done: Int, total: Int) -> Unit, isCancelled: () -> Boolean, withSettings: Boolean = true): RestoreResult {
         backup.extras?.let { restoreExtras(it, withSettings) }
@@ -103,10 +107,16 @@ class BackupRestorer(
             .toSet()
         for (repo in extras.repos) if (repo.url !in repos) db.repos().put(repo)
         for (value in extras.values) if (db.values().get(value.scope, value.area, value.key) == null) db.values().put(value)
-        for (cookie in extras.cookies) db.cookies().put(cookie)
-        if (withSettings) for ((name, value) in extras.settings) db.settings().put(SettingEntity(name, value))
-        AppLog.info("backup", "restored ${extras.sources.size} sources, ${extras.repos.size} repos, ${extras.values.size} source values, ${extras.cookies.size} sign ins, ${if (withSettings) extras.settings.size else 0} settings")
+        val now = nowMillis()
+        val signedIn = if (extras.cookies.isEmpty()) emptySet() else db.cookies().everything().filter { (it.expiresAt ?: Long.MAX_VALUE) > now }.map(::placeOf).toSet()
+        val cookies = extras.cookies.filter { placeOf(it) !in signedIn }
+        for (cookie in cookies) db.cookies().put(cookie)
+        val settings = if (withSettings) extras.settings.filterKeys { !staysOnDevice(it) } else emptyMap()
+        for ((name, value) in settings) db.settings().put(SettingEntity(name, value))
+        AppLog.info("backup", "restored ${extras.sources.size} sources, ${extras.repos.size} repos, ${extras.values.size} source values, ${cookies.size} sign ins, ${settings.size} settings")
     }
+
+    private fun placeOf(cookie: CookieEntity) = listOf(cookie.scope, cookie.domain, cookie.path, cookie.name)
 
     private suspend fun addMissing(id: Long, title: ImportedTitle) = db.titles().addMissing(
         id = id,
@@ -136,7 +146,9 @@ class BackupRestorer(
                 rating = title.rating,
                 webUrl = title.webUrl,
                 favorite = title.favorite,
-                altNames = AltNames.write(AltNames.inText(title.summary).map { it.copy(kept = true) }),
+                volumesId = title.volumesId,
+                ageRating = title.ageRating,
+                altNames = title.altNames.ifEmpty { AltNames.write(AltNames.inText(title.summary).map { it.copy(kept = true) }) },
             ),
         )
     }
@@ -147,7 +159,7 @@ class BackupRestorer(
         if (kept.isNotEmpty()) {
             db.chapters().insertAll(
                 kept.map {
-                    ChapterEntity(titleId = id, url = it.url, number = it.number, name = it.name, publishedAt = it.uploadedAt, bookmarked = false, season = it.season, seasonName = it.seasonName, seasonCoverUrl = it.seasonCoverUrl)
+                    ChapterEntity(titleId = id, url = it.url, number = it.number, name = it.name, publishedAt = it.uploadedAt, bookmarked = false, season = it.season, seasonName = it.seasonName, seasonCoverUrl = it.seasonCoverUrl, scanlator = it.scanlator, language = it.language, volume = it.volume, thumbnailUrl = it.thumbnailUrl)
                 },
             )
             carry.mark(id)
@@ -165,13 +177,15 @@ class BackupRestorer(
             kept.mapNotNull { chapter ->
                 val chapterId = idByUrl[chapter.url] ?: return@mapNotNull null
                 if (chapterId in marked || !(chapter.read || chapter.position != null)) return@mapNotNull null
-                ProgressEntity(chapterId, id, chapter.read, if (chapter.read) chapter.readAt else null, if (chapter.read) null else chapter.position)
+                ProgressEntity(chapterId, id, chapter.read, if (chapter.read) chapter.readAt else null, chapter.position.takeIf { !chapter.read || chapter.part != null }, chapter.part)
             },
         )
         val bookmarked = kept.filter { it.bookmarked }.mapNotNull { idByUrl[it.url] }
         if (bookmarked.isNotEmpty()) db.chapters().setBookmarkedMany(bookmarked, true)
         val on = title.shelves.mapNotNull { name -> shelfIds[key(name, title.kind.code)] ?: shelfIds[key(name, -1)] }.toSet()
         if (on.isNotEmpty()) shelves.change(listOf(id), on, emptySet())
+        // Its own rules, where it has none here yet.
+        if (title.rules.isNotEmpty() && rules.observeOf(id).first().isEmpty) rules.set(id, OwnRules.read(title.rules))
         // The trackers of the title, where it has no link to them yet.
         for (track in title.trackers) {
             if (db.trackerLinks().get(id, track.tracker, track.season) == null) db.trackerLinks().put(track.linkOf(id, title.kind.code))

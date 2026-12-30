@@ -30,13 +30,17 @@ composeCompiler {
 kotlin {
     jvm()
 
-    // The desktop and Android both run on Java, so what uses the networking of Java is written once in jvmSharedMain.
+    // The desktop and Android both run on Java, so what uses the networking of Java is written once in jvmSharedMain. The desktop and the iPhone both draw with Skia, so what touches its pictures is written once in skikoMain.
     @OptIn(ExperimentalKotlinGradlePluginApi::class)
     applyDefaultHierarchyTemplate {
         common {
             group("jvmShared") {
                 withJvm()
                 withCompilations { it.target.platformType == KotlinPlatformType.androidJvm }
+            }
+            group("skiko") {
+                withJvm()
+                group("ios")
             }
         }
     }
@@ -88,13 +92,13 @@ kotlin {
 
     sourceSets {
         getByName("jvmSharedMain").dependencies {
+            implementation(libs.ktor.client.okhttp)
             implementation(libs.jsch)
             implementation(libs.zxing)
             // The same code on both, from a library of its own for each.
             compileOnly(libs.onnxruntime)
         }
         androidMain.dependencies {
-            implementation(libs.ktor.client.okhttp)
             implementation(libs.kotlinx.coroutinesAndroid)
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.webkit)
@@ -104,6 +108,7 @@ kotlin {
             implementation(libs.media3.dash)
             implementation(libs.media3.okhttp)
             implementation(libs.media3.ui)
+            implementation(libs.media3.session)
             implementation(libs.onnxruntime.android)
         }
         commonMain.dependencies {
@@ -140,7 +145,6 @@ kotlin {
             implementation(libs.ktor.client.darwin)
         }
         jvmMain.dependencies {
-            implementation(libs.ktor.client.okhttp)
             implementation(libs.kcef)
             implementation(libs.pdfbox)
             implementation(libs.onnxruntime)

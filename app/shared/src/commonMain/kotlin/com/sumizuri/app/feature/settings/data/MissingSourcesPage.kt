@@ -63,10 +63,10 @@ import com.sumizuri.app.source.jar.jarsRun
 import com.sumizuri.app.ui.kit.art.InkButton
 import com.sumizuri.app.ui.kit.art.InkLinearProgressIndicator
 import com.sumizuri.app.ui.kit.art.InkOutlinedButton
+import com.sumizuri.app.ui.kit.card.softCard
 import com.sumizuri.app.ui.kit.input.AppSearchBar
 import com.sumizuri.app.ui.kit.setting.SettingRow
 import com.sumizuri.app.ui.kit.setting.SettingsSection
-import com.sumizuri.app.ui.kit.setting.settingPlate
 import com.sumizuri.app.ui.language.pluralStringResource
 import com.sumizuri.app.ui.language.stringResource
 import com.sumizuri.app.ui.text.displayName
@@ -132,7 +132,7 @@ fun MissingSourcesRoute(onBack: () -> Unit, onMove: (Long) -> Unit, onMigrate: (
             JarsOffNote(
                 Res.string.jars_off_missing,
                 { scope.launch { switch.set(true) } },
-                Modifier.settingPlate(),
+                Modifier.softCard(),
             )
         }
         if (titles.size > FilterFrom) {
@@ -164,7 +164,7 @@ private fun Summary(
     onMigrateAll: () -> Unit,
 ) {
     val checking = run.checking
-    Box(Modifier.fillMaxWidth().settingPlate()) {
+    Box(Modifier.fillMaxWidth().softCard()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (count > 0) {
                 Text(

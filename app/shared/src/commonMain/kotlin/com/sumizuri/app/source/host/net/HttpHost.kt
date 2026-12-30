@@ -65,6 +65,7 @@ class HttpHost(
         val configure: HttpClientConfig<*>.() -> Unit = {
             followRedirects = false
             expectSuccess = false
+            install(QueuesBySite)
             install(HttpCookies) { storage = cookies }
             install(HttpTimeout) {
                 requestTimeoutMillis = timeoutMs
@@ -108,12 +109,13 @@ class HttpHost(
     // Writes a big file a source points at, such as a book, as it arrives. It goes through the same checks, cookies and way as every other call of the source, with no time limit on the whole, since a book may take minutes.
     suspend fun download(url: String, headers: Map<String, String>, target: Path) {
         var address = url
+        var sent = headers
         repeat(MAX_REDIRECTS + 1) {
             address = checked(address)
             kind?.let { SiteKinds.mark(address, it, sourceId) }
             val next = client.prepareGet(address) {
                 timeout { requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS }
-                headers.forEach { (name, value) -> header(name, value) }
+                sent.forEach { (name, value) -> header(name, value) }
             }.execute { response ->
                 val location = response.headers[HttpHeaders.Location]
                 if (response.status.value in REDIRECTS && location != null) return@execute resolveLocation(address, location)
@@ -137,6 +139,12 @@ class HttpHost(
                 }
                 null
             } ?: return
+            // What signs in to one site is not handed to another, nor sent in the open.
+            val wasSafe = address.startsWith("https:", ignoreCase = true)
+            val isSafe = next.startsWith("https:", ignoreCase = true)
+            if ((wasSafe && !isSafe) || hostOf(next) != hostOf(address)) {
+                sent = sent.filterKeys { it.lowercase() !in SIGN_IN_HEADERS }
+            }
             address = next
         }
         throw BridgeException("Too many redirects from ${hostOf(url)}")
@@ -146,6 +154,7 @@ class HttpHost(
 
     private companion object {
         const val MAX_REDIRECTS = 5
+        val SIGN_IN_HEADERS = setOf("authorization", "proxy-authorization", "cookie")
         val REDIRECTS = setOf(301, 302, 303, 307, 308)
     }
 }

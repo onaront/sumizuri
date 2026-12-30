@@ -15,9 +15,12 @@ import com.sumizuri.app.data.LocalAppContainer
 import com.sumizuri.app.data.download.Online
 import com.sumizuri.app.data.model.SourceState
 import com.sumizuri.app.data.model.Title
+import com.sumizuri.app.feature.elsewhere.rememberElsewhere
 import com.sumizuri.app.feature.title.TitleCallbacks
 import com.sumizuri.app.feature.title.TitleState
 import com.sumizuri.app.shared.resources.Res
+import com.sumizuri.app.shared.resources.elsewhere_read
+import com.sumizuri.app.shared.resources.elsewhere_unreachable
 import com.sumizuri.app.shared.resources.jars_off_source
 import com.sumizuri.app.shared.resources.jars_turn_on
 import com.sumizuri.app.shared.resources.migrate_title
@@ -43,6 +46,9 @@ internal fun UnreachableActions(state: TitleState, title: Title, calls: TitleCal
     val read = state.counted.count { it.read }
     // These lines often stand over the faded cover, so they are a step brighter than the usual quiet grey.
     val quiet = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f)
+    // With other sources to read from, the chapters still open and the ways to get the own source back step down.
+    val target = state.target
+    val elsewhere = rememberElsewhere(title) && target != null
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (state.chapters.isNotEmpty()) {
             Text(
@@ -52,7 +58,10 @@ internal fun UnreachableActions(state: TitleState, title: Title, calls: TitleCal
             )
         }
         Text(
-            if (jarsOff) {
+            if (elsewhere) {
+                val name = sourceName(state.title?.sourceId, state.sourceName.orEmpty())
+                stringResource(Res.string.elsewhere_unreachable, name)
+            } else if (jarsOff) {
                 stringResource(Res.string.jars_off_source)
             } else {
                 stringResource(
@@ -65,8 +74,13 @@ internal fun UnreachableActions(state: TitleState, title: Title, calls: TitleCal
             style = MaterialTheme.typography.bodySmall,
             color = quiet,
         )
+        if (elsewhere) {
+            InkButton({ calls.onContinue(target.id) }, Modifier.fillMaxWidth()) {
+                Text(stringResource(Res.string.elsewhere_read))
+            }
+        }
         if (off) {
-            InkButton(calls.onEnableSource, Modifier.fillMaxWidth()) {
+            WayBack(calls.onEnableSource, first = !elsewhere) {
                 Text(stringResource(if (jarsOff) Res.string.jars_turn_on else Res.string.source_turn_on))
             }
             if (online) {
@@ -76,7 +90,17 @@ internal fun UnreachableActions(state: TitleState, title: Title, calls: TitleCal
                 ) { Text(stringResource(Res.string.migrate_title)) }
             }
         } else if (online) {
-            InkButton(calls.onMigrate, Modifier.fillMaxWidth()) { Text(stringResource(Res.string.migrate_title)) }
+            WayBack(calls.onMigrate, first = !elsewhere) { Text(stringResource(Res.string.migrate_title)) }
         }
+    }
+}
+
+// A way to get the title working on a source again, bright only when nothing better stands above it.
+@Composable
+private fun WayBack(onClick: () -> Unit, first: Boolean, label: @Composable () -> Unit) {
+    if (first) {
+        InkButton(onClick, Modifier.fillMaxWidth()) { label() }
+    } else {
+        InkOutlinedButton(onClick, Modifier.fillMaxWidth()) { label() }
     }
 }

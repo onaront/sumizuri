@@ -10,6 +10,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- A video goes on with the screen off, with its controls on the lock screen. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Saving chapters only on Wi-Fi looks at the kind of connection, and the lock of the app asks for the fingerprint or screen lock of the phone. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
@@ -1331,6 +1334,11 @@
             android:name="com.sumizuri.app.data.work.BusyService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <!-- Shows the controls of the video that plays, and keeps its sound going while the screen is off. -->
+        <service
+            android:name="com.sumizuri.app.playback.PlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
         <!-- The stop button on the notice of a running check of the library. -->
         <receiver
             android:name="com.sumizuri.app.data.sync.StopCheckReceiver"
