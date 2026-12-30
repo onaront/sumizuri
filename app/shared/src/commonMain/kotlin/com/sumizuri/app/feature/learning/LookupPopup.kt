@@ -33,6 +33,8 @@ internal fun LookupPopup(
     image: suspend (Long, String) -> ByteArray?,
     dismiss: () -> Unit,
     back: (() -> Unit)?,
+    sentence: String = "",
+    save: ((Word) -> Unit)? = null,
     search: (String, Boolean) -> Unit,
 ) {
     val alignment = when (profile.placement) {
@@ -66,6 +68,7 @@ internal fun LookupPopup(
                         HorizontalDivider()
                         key(query) {
                             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 18.dp)) {
+                                if (sentence.isNotEmpty()) item { TextButton({ copy(sentence) }) { Text(sentence) } }
                                 if (words.isEmpty()) item { Text(stringResource(Res.string.learn_missing), Modifier.padding(vertical = 16.dp)) }
                                 items(words.size) { index ->
                                     val word = words[index]
@@ -89,6 +92,10 @@ internal fun LookupPopup(
                                         FlowRow {
                                             audioAddress(profile.audio, word)?.let { address ->
                                                 AudioControl(address, playing == index) { playing = if (it) index else null }
+                                            }
+                                            if (save != null) {
+                                                val saved = profile.saved.any { it.term == word.term && it.reading == word.reading }
+                                                TextButton({ save(word) }, enabled = !saved) { Text(stringResource(if (saved) Res.string.learn_saved else Res.string.learn_save)) }
                                             }
                                             TextButton({ copy(word.term) }) { Text(stringResource(Res.string.learn_copy_word)) }
                                             if (word.reading.isNotBlank()) TextButton({ copy(word.reading) }) { Text(stringResource(Res.string.learn_copy_reading)) }

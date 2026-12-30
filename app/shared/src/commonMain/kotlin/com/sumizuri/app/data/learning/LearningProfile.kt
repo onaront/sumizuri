@@ -23,6 +23,8 @@ data class LearningProfile(
     val width: Int = 480,
     val averageFrequency: Boolean = false,
     val fontSize: Int = 16,
+    val saved: List<SavedWord> = emptyList(),
+    val highlight: Boolean = true,
 )
 
 @Serializable
@@ -47,7 +49,7 @@ data class LearningSettings(
 
     fun create(name: String): LearningSettings {
         require(name.isNotBlank() && profiles.none { it.name.equals(name, true) })
-        return copy(active = name, profiles = profiles + profile.copy(name = name, history = emptyList()))
+        return copy(active = name, profiles = profiles + profile.copy(name = name, history = emptyList(), saved = emptyList()))
     }
 
     fun rename(name: String): LearningSettings {
@@ -106,3 +108,6 @@ enum class Catalog(val label: String, val file: String) {
 
     val address get() = "https://github.com/yomidevs/jmdict-yomitan/releases/latest/download/$file"
 }
+
+@Serializable
+data class SavedWord(val term: String, val reading: String, val sentence: String, val title: String, val definition: String)

@@ -55,7 +55,7 @@ suspend fun paginate(
                 end = line + 1
             }
             val piece = text.substring(layout.getLineStart(line), layout.getLineEnd(end - 1)).trimEnd()
-            chunks += NovelChunk(piece, index, line == 0)
+            chunks += NovelChunk(piece, index, line == 0, offset = layout.getLineStart(line))
             used += before + (layout.getLineBottom(end - 1) - top).roundToInt()
             line = end
             if (line < layout.lineCount) flush()
@@ -66,7 +66,7 @@ suspend fun paginate(
 }
 
 // A run of lines from one paragraph. It is the first of its paragraph when the paragraph starts there, and the rest of a paragraph that went on from the page before otherwise.
-data class NovelChunk(val text: String, val paragraph: Int, val first: Boolean, val picture: String? = null)
+data class NovelChunk(val text: String, val paragraph: Int, val first: Boolean, val picture: String? = null, val offset: Int = 0)
 
 // A place in the words: the paragraph and how far into it, from 0 to 1.
 data class NovelSpot(val paragraph: Int, val part: Float) : Comparable<NovelSpot> {

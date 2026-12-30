@@ -160,7 +160,7 @@ private fun NovelScreens(
                                     )
                                 } else {
                                     val above = if (chunk.first && place > 0) settings.paragraphGap.dp else 0.dp
-                                    LookupText(chunk.text, style, Modifier.padding(top = above))
+                                    LookupText(chunk.text, style, Modifier.padding(top = above), state.pages[chunk.paragraph].text.orEmpty(), chunk.offset)
                                 }
                             }
                         }

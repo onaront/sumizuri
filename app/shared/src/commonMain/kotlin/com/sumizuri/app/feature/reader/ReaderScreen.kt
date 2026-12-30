@@ -40,6 +40,8 @@ import com.sumizuri.app.feature.reader.controls.fill
 import com.sumizuri.app.feature.reader.controls.rememberBedtime
 import com.sumizuri.app.feature.reader.lookup.DictionaryClient
 import com.sumizuri.app.feature.reader.lookup.LocalWordLookup
+import com.sumizuri.app.feature.learning.LocalStudy
+import com.sumizuri.app.feature.learning.rememberStudy
 import com.sumizuri.app.feature.reader.lookup.LookupResult
 import com.sumizuri.app.feature.reader.lookup.WordLookupPanel
 import com.sumizuri.app.feature.reader.lookup.webSearchFor
@@ -240,6 +242,7 @@ private fun Reader(state: ReaderState, actions: ReaderActions, translator: Reade
         }
     CompositionLocalProvider(
         LocalWordLookup provides lookup,
+        LocalStudy provides rememberStudy(state) { auto = false },
         LocalPageFilter provides pageFilter,
         LocalPageWords provides pageWords,
     ) {

@@ -74,6 +74,9 @@ private fun General(settings: LearningSettings, model: LearningViewModel) {
             }, enabled = !model.busy)
         }
         padded {
+            ReaderSettings(settings, model)
+        }
+        padded {
             ChoiceSetting(Res.string.learn_profile, settings.profiles.map { it.name }, settings.active, { it }) { profile ->
                 model.change { it.copy(active = profile) }
             }
@@ -216,5 +219,32 @@ private fun Lookup(state: LearningState, model: LearningViewModel) {
                 ActionButton(Res.string.clear, { model.edit { it.copy(history = emptyList()) } }, enabled = !model.busy)
             }
         }
+    }
+}
+
+@Composable
+private fun ReaderSettings(settings: LearningSettings, model: LearningViewModel) {
+    val copy = com.sumizuri.app.ui.kit.input.rememberCopyText()
+    var count by remember(settings.active) { mutableIntStateOf(5) }
+    Column {
+        val novel = com.sumizuri.app.data.model.Kind.Novel.code
+        SwitchSetting(Res.string.learn_novels, novel in settings.media, { on ->
+            model.change { it.copy(media = if (on) it.media + novel else it.media - novel) }
+        }, enabled = !model.busy)
+        SwitchSetting(Res.string.learn_highlight, settings.profile.highlight, { on ->
+            model.edit { it.copy(highlight = on) }
+        }, enabled = !model.busy)
+        val words = settings.profile.saved
+        if (words.isNotEmpty()) Text(stringResource(Res.string.learn_saved), style = MaterialTheme.typography.titleMedium)
+        for (word in words.take(count)) {
+            Text(listOf(word.term, word.reading, word.title).filter(String::isNotBlank).distinct().joinToString("  "))
+            Text(word.sentence)
+            Text(word.definition, maxLines = 3)
+            Row {
+                TextButton({ copy(listOf(word.term, word.reading, word.sentence, word.definition, word.title).joinToString("\n")) }) { Text(stringResource(Res.string.learn_copy_card)) }
+                TextButton({ model.edit { it.copy(saved = it.saved - word) } }, enabled = !model.busy) { Text(stringResource(Res.string.remove)) }
+            }
+        }
+        if (words.size > count) TextButton({ count += 10 }) { Text(stringResource(Res.string.learn_more_cards)) }
     }
 }

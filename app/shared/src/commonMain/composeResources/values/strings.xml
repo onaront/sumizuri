@@ -1145,7 +1145,7 @@
     <string name="learn_shift">Shift + click</string>
     <string name="learn_off">Off</string>
     <string name="learn_titles">Library profiles</string>
-    <string name="learn_titles_hint">Choose a title to set or preview its dictionary profile here. Reader and player controls stay unchanged.</string>
+    <string name="learn_titles_hint">Choose a title to set or preview its dictionary profile here.</string>
     <string name="learn_choose_title">Choose a library title</string>
     <string name="learn_filter">Search your library</string>
     <string name="learn_default">Use active profile</string>
@@ -4436,4 +4436,11 @@
     <string name="year_hide_adult">Hide 18+ titles</string>
     <string name="year_hide_adult_hint">Covers them with ink in the picture you share.</string>
     <string name="year_busiest">Busiest month: %1$s</string>
+    <string name="learn_novels">Hold words in novels for dictionary lookup</string>
+    <string name="learn_highlight">Highlight saved words</string>
+    <string name="learn_save">Save word</string>
+    <string name="learn_saved">Saved vocabulary</string>
+    <string name="learn_copy_card">Copy entry</string>
+    <string name="learn_more_cards">Show more words</string>
+    <string name="learn_reader_error">Could not access the learning database.</string>
 </resources>

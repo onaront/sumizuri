@@ -1,6 +1,6 @@
-# Language learning in 0.6.1
+# Language learning
 
-Open **Settings → Language learning** and turn on **Enable language learning**. The new dictionary is available in **Word lookup** on this page. The original reader and player controls are unchanged.
+Open **Settings → Language learning** and turn on **Enable language learning**. The new dictionary is available in **Word lookup** on this page. Reader features are opt-in.
 
 ## First lookup
 
@@ -28,3 +28,7 @@ Deleting a dictionary removes it from all learning profiles. SQLite reuses the s
 - **Pronunciation** starts off disabled. Choosing JapanesePod101 or a custom HTTPS audio endpoint allows **Listen** to request audio for a word. The provider receives the word or reading included in the URL. For a custom provider, use a direct audio URL with `{term}` and/or `{reading}` placeholders. Each value is URL encoded. Avoid credentials in the URL.
 
 Dictionary searches and history stay on this device. The learning database is separate from the library backup. Keep your original ZIPs.
+
+## Novels in 0.6.2
+
+Enable **Hold words in novels for dictionary lookup**. Hold the first character of a Japanese word or any letter in a space-delimited word. This uses the learning dictionary in place of the online hold gesture while enabled. Tap the sentence to copy it. **Save word** keeps the spelling, reading, definition, sentence and title on this device. Return to the active learning profile in settings to copy or remove entries. Highlights match exact spellings.
