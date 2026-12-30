@@ -2,6 +2,7 @@ package com.sumizuri.app.feature.reader
 
 import com.sumizuri.app.data.model.ChapterPlace
 import com.sumizuri.app.source.engine.PackedChapterMark
+import com.sumizuri.app.source.engine.splitChapterUrl
 
 // The stretch of pages a chapter takes in the scroll, with what the bars say about it.
 internal fun segmentOf(here: ChapterPlace, start: Int, count: Int, base: String) = ReaderSegment(
@@ -13,6 +14,7 @@ internal fun segmentOf(here: ChapterPlace, start: Int, count: Int, base: String)
     previousId = here.previousId,
     nextId = here.nextId,
     webUrl = webAddress(here.url, base),
+    sourceUrl = splitChapterUrl(here.url).second,
 )
 
 // The chapter in view, as far as the bars are concerned.

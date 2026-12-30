@@ -5,10 +5,12 @@ import androidx.compose.runtime.*
 import com.sumizuri.app.data.LocalAppContainer
 import com.sumizuri.app.data.learning.LearningSettings
 import com.sumizuri.app.data.learning.OcrEngine
+import com.sumizuri.app.data.learning.network.*
 import com.sumizuri.app.data.translate.models.CanRunModels
 import com.sumizuri.app.data.translate.models.ModelState
 import com.sumizuri.app.feature.learning.nativeOcr
 import com.sumizuri.app.shared.resources.*
+import com.sumizuri.app.ui.kit.input.AppTextField
 import com.sumizuri.app.ui.kit.setting.SwitchSetting
 import com.sumizuri.app.ui.language.stringResource
 import com.sumizuri.app.ui.text.byteSizeText
@@ -17,6 +19,7 @@ import com.sumizuri.app.ui.text.byteSizeText
 internal fun RecognitionSettings(settings: LearningSettings, model: LearningViewModel) {
     Text(stringResource(Res.string.learn_ocr), style = MaterialTheme.typography.titleMedium)
     OcrSelection(settings.profile, model)
+    MokuroServer(settings, model)
     val engine = settings.profile.ocr.engine
     if (CanRunModels && engine != OcrEngine.Mokuro && engine != OcrEngine.Lens) {
         val models = LocalAppContainer.current.pageModels
@@ -52,4 +55,27 @@ internal fun RecognitionSettings(settings: LearningSettings, model: LearningView
         }, Res.string.learn_scan_hint, enabled = !model.busy)
     }
     TextButton(model::clearRecognition, enabled = !model.busy) { Text(stringResource(Res.string.learn_clear_ocr)) }
+}
+
+@Composable
+private fun MokuroServer(settings: LearningSettings, model: LearningViewModel) {
+    val server = settings.profile.mokuroServer
+    var address by remember(settings.profile.name, server) { mutableStateOf(server) }
+    Text(stringResource(Res.string.mokuro_hint))
+    AppTextField(address, { address = it }, singleLine = true, label = {
+        Text(stringResource(Res.string.mokuro_server))
+    })
+    TextButton({ address = PublicMokuro }) { Text(stringResource(Res.string.mokuro_public)) }
+    val base = mokuroBase(address)
+    TextButton({
+        model.edit { it.copy(mokuroServer = base.orEmpty()) }
+    }, enabled = !model.busy && base != null && base != server) {
+        Text(stringResource(Res.string.mokuro_enable))
+    }
+    if (server.isNotEmpty()) {
+        Text(stringResource(Res.string.mokuro_enabled, server))
+        TextButton({ model.edit { it.copy(mokuroServer = "") } }, enabled = !model.busy) {
+            Text(stringResource(Res.string.mokuro_disable))
+        }
+    }
 }

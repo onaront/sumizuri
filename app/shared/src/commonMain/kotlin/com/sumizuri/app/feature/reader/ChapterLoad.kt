@@ -107,6 +107,7 @@ data class ReaderSegment(
     val nextId: Long?,
     // The address of the chapter on the website of its source, or null when it cannot be worked out.
     val webUrl: String?,
+    val sourceUrl: String = "",
 )
 
 // The chapter a page belongs to, which is the last one that starts at or before it.

@@ -37,6 +37,7 @@ data class LearningProfile(
     val highlight: Boolean = true,
     val scanChapter: Boolean = false,
     val ocr: OcrConfig = OcrConfig(),
+    val mokuroServer: String = "",
 )
 
 @Serializable
@@ -64,7 +65,14 @@ data class LearningSettings(
         return copy(
             active = name,
             profiles =
-            profiles + profile.copy(name = name, history = emptyList(), saved = emptyList(), ocr = OcrConfig()),
+            profiles +
+                profile.copy(
+                    name = name,
+                    history = emptyList(),
+                    saved = emptyList(),
+                    ocr = OcrConfig(),
+                    mokuroServer = "",
+                ),
         )
     }
 

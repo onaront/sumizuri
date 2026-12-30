@@ -69,12 +69,12 @@ private data class Block(val box: List<Int>, val lines: List<String>, val vertic
 
 private val mokuroJson = Json { ignoreUnknownKeys = true }
 
-internal fun mokuroPages(body: String, keys: List<String>): Map<String, List<Bubble>> {
-    val pages = mokuroJson.decodeFromString<Mokuro>(body).pages
-    require(keys.size in 1..1000 && keys.size == pages.size && keys.distinct().size == keys.size)
-    return keys.zip(pages).associate { (key, page) ->
+internal fun parseMokuro(body: String): List<List<Bubble>> {
+    val pages = mokuroJson.decodeFromString<Mokuro>(body.removePrefix("\uFEFF")).pages
+    require(pages.size in 1..10000)
+    return pages.map { page ->
         require(page.img_width > 0 && page.img_height > 0)
-        key to page.blocks.mapNotNull { block ->
+        page.blocks.mapNotNull { block ->
             val text = block.lines.joinToString(if (block.vertical) "" else " ").trim()
             if (text.isEmpty()) return@mapNotNull null
             require(block.box.size == 4)

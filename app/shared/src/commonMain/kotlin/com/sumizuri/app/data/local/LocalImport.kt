@@ -14,18 +14,35 @@ fun importLocalFiles(sourceId: String, files: List<LocalImport>, fs: FileSystem 
     val folder = LocalSources.folderOf(sourceId)
     fs.createDirectories(folder)
     val readable = LocalSources.readableFiles(novels = sourceId == LocalSources.NovelId)
-    for (file in files) {
+    val archiveNames = mutableMapOf<String, String>()
+    val manga = sourceId == LocalSources.MangaId
+    val sidecars = files
+        .filter { it.name.endsWith(".mokuro", true) }
+        .map { it.name.substringBeforeLast('.').lowercase() }
+        .toSet()
+    // Copy the archive first so a duplicate name gets the same suffix on its sidecar.
+    for (file in files.sortedBy { it.name.endsWith(".mokuro", true) }) {
         val ext = file.name.substringAfterLast('.', "").lowercase()
-        if (ext !in readable) {
+        val sidecar = manga && ext == "mokuro"
+        val stem = file.name.substringBeforeLast('.')
+        if (!sidecar && ext !in readable) {
             if (file.temporary) quietly { fs.delete(file.path) }
             continue
+        }
+        val paired = if (sidecar) archiveNames[stem.lowercase()] else null
+        val taken = fs.list(folder).map { it.name }
+        val archive = manga && ext in listOf("cbz", "zip")
+        val occupied = if (archive && (stem.lowercase() in sidecars || file.name.lowercase() in sidecars)) {
+            taken + taken.filter { it.endsWith(".mokuro", true) }.map { it.substringBeforeLast('.') + ".$ext" }
+        } else {
+            taken
         }
         val target =
             folder /
                 safeFileName(
-                    file.name.substringBeforeLast('.'),
+                    paired ?: stem,
                     ".$ext",
-                    fs.list(folder).map { it.name },
+                    occupied,
                     fallback = "file",
                 )
         if (file.temporary) {
@@ -35,6 +52,11 @@ fun importLocalFiles(sourceId: String, files: List<LocalImport>, fs: FileSystem 
             }
         } else {
             fs.copy(file.path, target)
+        }
+        if (archive) {
+            val finalName = target.name.substringBeforeLast('.')
+            archiveNames[stem.lowercase()] = finalName
+            archiveNames[file.name.lowercase()] = finalName
         }
     }
 }

@@ -35,15 +35,15 @@ Enable **Hold words in novels for dictionary lookup**. Hold the first character 
 
 ## Recognition in 0.6.3
 
-**Manga text recognition** uses the same optional model pack as page translation. The learning reader runs recognition locally. Scanning the whole chapter can load pages over the network. The cache holds up to 1,000 pages per app profile, including imported pages. **Clear recognized text and Mokuro imports** leaves the models and your saved vocabulary in place.
+**Manga text recognition** can use an on-device engine, a configured remote engine, or existing Mokuro text. Scanning the whole chapter can load pages over the network. The generated OCR cache holds up to 1,000 pages per app profile. **Clear generated OCR cache** preserves saved Mokuro volumes, models and vocabulary.
 
-## Manga in 0.6.4
+## Reading manga
 
-1. Enable **Tap recognized bubbles in manga** and install a dictionary. Download the shared page models or bring a matching Mokuro file.
-2. Open a chapter. In the reader settings under **Pages**, you can pause or resume scanning, see the page and failure counts, or import a single Mokuro file up to 16 MiB. For imports, turn off border cropping and check that the pages are in exactly the same order. Import replaces recognition for that chapter. Page count is checked automatically.
+1. Enable **Tap recognized bubbles in manga** and install a dictionary.
+2. Open a chapter. In reader settings under **Pages**, you can pause or resume scanning, see page and failure counts, or import Mokuro text.
 3. Tap an outlined region, then tap a word to look it up. Use **Copy bubble** to copy all the text or **Save bubble image** to export a JPEG of the recognized area. **Save word** stores a text entry. Saved spellings tint matching regions when highlighting is on.
 
-The overlay pauses while page translation is active. Incognito mode skips the recognition cache. Explicitly saved words and exported files persist. The cache uses the chapter and page address, so sources that refresh addresses may need a new scan or import.
+The overlay pauses while page translation is active. Incognito mode skips the recognition cache. Explicitly saved words and exported files persist. Generated OCR uses the chapter and page address, so sources that refresh addresses may need a new scan.
 
 For EPUBs that supply ruby markup, learning mode shows the base spelling without inline reading annotations. Regular reading retains the original text. When a source supplies only flattened text, the app cannot separate readings from the base spelling.
 
@@ -55,7 +55,17 @@ Apple Vision reads the page on the device. No separate model download is needed.
 
 If an outline is missing, show the reader controls and tap **OCR**. Tap the center of a bubble for a close scan, or drag a rectangle around just the text. Tap **Cancel** to return to normal reading. The manual crop comes from the displayed page and is not added to the recognition cache.
 
-The reader controls show scan status. Open **Pages** in reader settings for chapter progress, pause and resume, or a matching Mokuro file. If you want to scan a chapter again, clear recognized text in Language learning settings before reopening it. Clearing the cache also removes Mokuro imports.
+The reader controls show scan status. Open **Pages** in reader settings for chapter progress, pause and resume, or a matching Mokuro file. If you want to scan a chapter again, clear the generated OCR cache in Language learning settings before reopening it.
+
+## Reading with Mokuro
+
+Select **Mokuro only** to read precomputed text without running OCR. Turn off border cropping so the boxes line up. Use a .mokuro file of up to 16 MiB and 10,000 pages in the same reading order as your images. The reader checks page counts, so verify the edition and page order yourself.
+
+- **Local manga** — Choose both `Book.cbz` and `Book.mokuro` in **Add files**, or put the files together in the local manga folder. ZIP archives and names like `Book.cbz.mokuro` work too.
+- **Manual import** — Open reader settings → **Pages** → **Import Mokuro for this chapter**. An exact page count applies immediately. For a longer volume, enter the first page of this chapter, counting from 1. For example, after two cover pages, choose 3 for the first chapter. Check the displayed range and save. For subsequent chapters, select the saved volume under **Pages** and enter each starting page.
+- **Online lookup** — In **Settings → Language learning**, choose **Fill in mokuro.moe** or enter your own HTTPS base URL, then **Save and enable server lookup**. Only a source named Mokuro with chapter IDs in the form `series|volume` triggers this lookup. The server must serve `<base>/<series>/<volume>.mokuro` directly, with each path component URL-encoded. This sends series and volume names. If no matching text is found, your selected OCR engine determines whether images can be uploaded.
+
+Saved mappings load before sidecars and online lookups. **Remove** under **Pages** forgets a volume for this title across all its chapters. A matching sidecar or enabled server can supply it again on reopening. Incognito skips saved volumes, automatic discovery and server lookup. Manual imports in incognito last only for the current reader session.
 
 ## Choosing an OCR engine
 
@@ -67,7 +77,7 @@ Open **Settings → Language learning → OCR engine**. Each learning profile ha
 | Automatic · Lens first | Google Lens, then local recognition when Lens fails or returns no text | Page images and manual selections go to Google |
 | Google Lens | Google Lens without local fallback | Page images and manual selections go to Google |
 | Hayai OCR | The local engine finds text regions. Your server reads each crop. Use manual selection when detection misses a region. | Text crops and manual selections go to your server |
-| Mokuro only | Reads matching imported data. Open reader settings → Pages to import it. | Nothing |
+| Mokuro only | Reads matching imported data. Open reader settings → Pages to import it. | Optional server lookup sends series and volume names |
 
 Lens uses an unofficial protocol and requires a key authorized for the Lens endpoint. A generic Google Cloud Vision key is not sufficient. Automatic uses the same credential. On desktop and Android, download the local models for fallback or automatic Hayai crop detection.
 

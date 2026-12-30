@@ -378,6 +378,7 @@ class ReaderViewModel(
                 loading = false,
                 pages = shown,
                 segments = listOf(segmentOf(here, 0, shown.size, base)),
+                sourceName = installed?.name,
                 modeKnown = !needsLook,
                 imageHeaders = headers,
                 startIndex = startPage,

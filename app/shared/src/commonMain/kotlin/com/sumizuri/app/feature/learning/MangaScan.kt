@@ -5,6 +5,8 @@ import androidx.compose.runtime.*
 import coil3.compose.LocalPlatformContext
 import com.sumizuri.app.core.quietly
 import com.sumizuri.app.data.LocalAppContainer
+import com.sumizuri.app.data.learning.network.*
+import com.sumizuri.app.data.local.*
 import com.sumizuri.app.data.model.Kind
 import com.sumizuri.app.data.model.reader.ReaderMode
 import com.sumizuri.app.data.translate.models.CanRunModels
@@ -18,6 +20,7 @@ import com.sumizuri.app.ui.kit.input.rememberFilesImporter
 import com.sumizuri.app.ui.language.stringResource
 import kotlinx.coroutines.*
 import okio.FileSystem
+import okio.Path.Companion.toPath
 
 internal val LocalScan = compositionLocalOf<RecognitionQueue?> { null }
 
@@ -34,7 +37,13 @@ internal fun rememberScan(state: ReaderState, page: Int, study: Study?, translat
     }
     val chapter = segment?.chapterId ?: state.chapterId
     val crop = state.settings.cropBorders && state.mode != ReaderMode.Continuous
-    val queue = remember(pages, study, chapter, state.settings.incognito) {
+    val request = volumeRequest(study.profile.mokuroServer, state.sourceName, segment?.sourceUrl.orEmpty())
+    val queue = remember(pages, study, chapter, state.settings.incognito, crop, request, state.sourceId) {
+        val archive = if (state.sourceId == LocalSources.MangaId) {
+            (localPictureOf(state.pages[start].imageUrl.orEmpty()) as? LocalPicture.Entry)?.archive?.toPath()
+        } else {
+            null
+        }
         RecognitionQueue(
             study.store,
             state.titleId,
@@ -44,6 +53,8 @@ internal fun rememberScan(state: ReaderState, page: Int, study: Study?, translat
             crop,
             study.profile.language == "ja",
             study.profile.ocr,
+            archive,
+            request,
         )
     }
     DisposableEffect(queue) { onDispose { queue.provider.close() } }
@@ -56,6 +67,7 @@ internal fun rememberScan(state: ReaderState, page: Int, study: Study?, translat
             queue.scan(study.profile.scanChapter, if (ready) ({ openPageReader(models.folder) }) else null) { at }
         }
     }
+    queue.pending?.let { VolumeDialog(queue, it.info, false, queue::dismissVolume) }
     return queue
 }
 
@@ -69,12 +81,9 @@ internal fun ScanControls() {
             scope.launch {
                 try {
                     require(!queue.cropped)
-                    val path = files.single().path
-                    val body = withContext(Dispatchers.IO) {
-                        require((FileSystem.SYSTEM.metadata(path).size ?: 0L) in 1L..16_777_216L)
-                        FileSystem.SYSTEM.read(path) { readUtf8() }
-                    }
-                    queue.import(body)
+                    val file = files.single()
+                    val volume = withContext(Dispatchers.IO) { FileSystem.SYSTEM.readVolume(file.path, file.name) }
+                    queue.import(volume)
                     error = false
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -92,6 +101,16 @@ internal fun ScanControls() {
     TextButton({ queue.paused = !queue.paused }) {
         Text(stringResource(if (queue.paused) Res.string.learn_resume_scan else Res.string.learn_pause_scan))
     }
-    TextButton(pick) { Text(stringResource(Res.string.learn_mokuro)) }
-    if (error) Text(stringResource(Res.string.learn_mokuro_error), color = MaterialTheme.colorScheme.error)
+    if (queue.cropped) {
+        Text(stringResource(Res.string.mokuro_crop))
+        return
+    }
+    if (queue.loading) LinearProgressIndicator()
+    TextButton(pick, enabled = !queue.loading) { Text(stringResource(Res.string.learn_mokuro)) }
+    MokuroControls(queue)
+    if (error ||
+        queue.discoveryFailed
+    ) {
+        Text(stringResource(Res.string.learn_mokuro_error), color = MaterialTheme.colorScheme.error)
+    }
 }

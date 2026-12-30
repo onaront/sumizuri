@@ -17,6 +17,7 @@ data class ReaderState(
     // The cover of the title, shown while the chapter comes in.
     val coverUrl: String? = null,
     val sourceId: String? = null,
+    val sourceName: String? = null,
     val chapterId: Long = 0,
     val titleId: Long = 0,
     val kind: Kind = Kind.Manga,

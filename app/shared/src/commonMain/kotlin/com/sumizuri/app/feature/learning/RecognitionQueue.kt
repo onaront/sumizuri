@@ -3,6 +3,8 @@ package com.sumizuri.app.feature.learning
 import androidx.compose.runtime.*
 import androidx.compose.ui.geometry.Rect
 import com.sumizuri.app.data.learning.*
+import com.sumizuri.app.data.learning.network.*
+import com.sumizuri.app.data.storage.places.PlaceFiles
 import com.sumizuri.app.feature.reader.translate.page.ChapterPages
 import com.sumizuri.app.feature.reader.translate.page.points.PagePixels
 import com.sumizuri.app.feature.reader.translate.page.points.PageSlices
@@ -13,6 +15,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import okio.Path
 import kotlin.coroutines.coroutineContext
 
 internal class RecognitionQueue(
@@ -24,6 +27,8 @@ internal class RecognitionQueue(
     val cropped: Boolean,
     val japanese: Boolean = true,
     config: OcrConfig = OcrConfig(),
+    private val archive: Path? = null,
+    private val request: VolumeRequest? = null,
 ) {
     val provider = OcrProvider(effectiveOcr(config, privateMode), japanese)
     val total get() = pages.size
@@ -38,7 +43,17 @@ internal class RecognitionQueue(
     var manualFailed by mutableStateOf(false)
     private val lock = Mutex()
 
-    private fun importedKey(page: String) = recognitionKey(title, chapter, "mokuro|$page")
+    private var prepared = false
+    var mapped by mutableStateOf<MappedText?>(null)
+        private set
+    var volumes by mutableStateOf(emptyList<VolumeInfo>())
+        private set
+    var pending by mutableStateOf<TextVolume?>(null)
+        private set
+    var loading by mutableStateOf(false)
+        private set
+    var discoveryFailed by mutableStateOf(false)
+        private set
 
     private fun key(page: String): String {
         val config = provider.config
@@ -73,20 +88,94 @@ internal class RecognitionQueue(
         }
     }
 
-    suspend fun import(body: String) = withContext(Dispatchers.Default) {
-        val names = (0 until pages.size).map { requireNotNull(pages.keyOf(it)) }
-        val imported = mokuroPages(body, names.map(::importedKey))
-        lock.withLock {
-            if (!privateMode) store.cachePages(imported)
-            results.putAll(names.associateWith { imported.getValue(importedKey(it)) })
-            failures = 0
-            errors.clear()
-            revision++
+    private fun keys(): List<String> {
+        val names = (0 until total).map { requireNotNull(pages.keyOf(it)) }
+        require(names.distinct().size == total)
+        return names
+    }
+
+    private fun display(names: List<String>, text: MappedText) {
+        results.putAll(names.zip(text.pages))
+        mapped = text
+        pending = null
+        discoveryFailed = false
+        failures = 0
+        errors.clear()
+    }
+
+    private suspend fun applyVolume(info: VolumeInfo, first: Int, source: TextVolume?) {
+        require(!cropped)
+        val names = keys()
+        val text = source?.let { MappedText(info.name, first, it.range(first, total)) }
+        if (!privateMode) {
+            store.mapVolume(title, chapter, info, first, total, source)
+            volumes = store.volumes(title)
+        }
+        display(names, text ?: checkNotNull(store.mappedText(title, chapter, total)))
+    }
+
+    private suspend fun offer(volume: TextVolume) {
+        require(!cropped && volume.info.count >= total)
+        if (volume.info.count == total) applyVolume(volume.info, 1, volume) else pending = volume
+    }
+
+    suspend fun import(volume: TextVolume) = lock.withLock {
+        offer(volume)
+        prepared = true
+        revision++
+    }
+
+    suspend fun choose(info: VolumeInfo, first: Int) = lock.withLock {
+        applyVolume(info, first, pending?.takeIf { it.info == info })
+        prepared = true
+        revision++
+    }
+
+    fun dismissVolume() {
+        if (pending == null) return
+        pending = null
+        revision++
+    }
+
+    suspend fun remove(info: VolumeInfo) = lock.withLock {
+        check(!privateMode)
+        store.removeVolume(title, info)
+        volumes = store.volumes(title)
+        if (mapped != null) {
+            mapped = store.mappedText(title, chapter, total)
+            if (mapped == null) results.clear()
+        }
+        revision++
+    }
+
+    private suspend fun prepare() = lock.withLock {
+        if (prepared || cropped || privateMode) return@withLock
+        loading = true
+        try {
+            volumes = store.volumes(title)
+            val saved = store.mappedText(title, chapter, total)
+            if (saved != null) {
+                display(keys(), saved)
+            } else {
+                val volume = archive?.let { withContext(Dispatchers.IO) { PlaceFiles.sidecar(it) } }
+                    ?: request?.download()
+                if (volume != null) offer(volume)
+            }
+            prepared = true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            discoveryFailed = true
+            prepared = true
+        } finally {
+            loading = false
         }
     }
 
     // Serialize native inference and close the session on cancellation or idle.
     suspend fun scan(whole: Boolean, open: (() -> PageSight)?, current: () -> Int) = withContext(Dispatchers.Default) {
+        prepare()
+        if (mapped != null || pending != null || provider.config.engine == OcrEngine.Mokuro) return@withContext
         val attempted = mutableSetOf<Int>()
         failures = 0
         errors.clear()
@@ -114,21 +203,15 @@ internal class RecognitionQueue(
                 val page = pages.keyOf(next) ?: continue
                 try {
                     lock.withLock {
-                        if (page in results) return@withLock
+                        if (mapped != null || pending != null || page in results) return@withLock
                         val id = key(page)
                         val engine = provider.config.engine
-                        val cached = if (privateMode) {
-                            null
-                        } else {
-                            store.cachedPage(importedKey(page))
-                                ?: if (engine == OcrEngine.Mokuro) null else store.cachedPage(id)
-                        }
+                        val cached = if (privateMode) null else store.cachedPage(id)
                         if (cached != null) {
                             results[page] = cached
                             return@withLock
                         }
                         val native = nativeOcr
-                        if (engine == OcrEngine.Mokuro) return@withLock
                         if (engine == OcrEngine.Local && open == null && native == null) return@withLock
                         val slices = checkNotNull(pages.read(next))
                         val blocks = try {

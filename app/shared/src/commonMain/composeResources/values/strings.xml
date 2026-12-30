@@ -4474,10 +4474,10 @@
     <string name="learn_retry_ocr">Download failed. Retry</string>
     <string name="learn_scan_all">Scan the whole chapter</string>
     <string name="learn_scan_hint">Loads pages ahead over your current connection. When off, scans the current page and its neighbors.</string>
-    <string name="learn_clear_ocr">Clear recognized text and Mokuro imports</string>
+    <string name="learn_clear_ocr">Clear generated OCR cache</string>
     <string name="learn_manga">Tap recognized bubbles in manga</string>
     <string name="learn_mokuro">Import Mokuro for this chapter</string>
-    <string name="learn_mokuro_error">Choose one matching Mokuro file with the same page count. Turn off border cropping first.</string>
+    <string name="learn_mokuro_error">Could not load Mokuro text. Check the server or choose one valid file up to 16 MiB with enough pages for this chapter.</string>
     <string name="learn_pause_scan">Pause recognition</string>
     <string name="learn_resume_scan">Resume recognition</string>
     <string name="learn_scan_count">%1$d of %2$d pages recognized · %3$d failed</string>
@@ -4772,4 +4772,15 @@
     <string name="ocr_key">Lens API key</string>
     <string name="ocr_key_error">Could not protect the key on this device.</string>
     <string name="ocr_allow">Allow uploads and save</string>
+    <string name="mokuro_crop">Turn off border cropping to use Mokuro.</string>
+    <string name="mokuro_start">First volume page for this chapter</string>
+    <string name="mokuro_volume">%1$s (%2$d pages)</string>
+    <string name="mokuro_range">%1$s · pages %2$d–%3$d</string>
+    <string name="mokuro_delete">Remove this saved volume and all its chapter mappings for this title? The original file stays in place.</string>
+    <string name="mokuro_hint">Matching local Mokuro files load automatically. Optionally send series and volume names to an HTTPS server for chapters from the Mokuro source. This lookup sends no images and is off in incognito.</string>
+    <string name="mokuro_server">Mokuro server URL (HTTPS)</string>
+    <string name="mokuro_public">Fill in mokuro.moe</string>
+    <string name="mokuro_enable">Save and enable server lookup</string>
+    <string name="mokuro_enabled">Lookup enabled at %1$s</string>
+    <string name="mokuro_disable">Disable server lookup</string>
 </resources>
