@@ -23,7 +23,13 @@ val LocalWordLookup = staticCompositionLocalOf<((String) -> Unit)?> { null }
 
 // Text of a novel. Holding a finger or the pointer on a word asks for its meaning. A plain tap goes on to the reader as before, and the tap that ends a hold is taken here so it does not also toggle the bars.
 @Composable
-fun LookupText(text: String, style: TextStyle, modifier: Modifier = Modifier, paragraph: String = text, offset: Int = 0) {
+fun LookupText(
+    text: String,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    paragraph: String = text,
+    offset: Int = 0,
+) {
     val study = LocalStudy.current
     val lookup = LocalWordLookup.current
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -50,5 +56,14 @@ fun LookupText(text: String, style: TextStyle, modifier: Modifier = Modifier, pa
             }
         }
     }
-    Text(study?.marked(text) ?: androidx.compose.ui.text.AnnotatedString(text), press, style = style, onTextLayout = { layout = it })
+    Text(
+        study?.marked(text) ?: androidx.compose.ui.text
+            .AnnotatedString(text),
+        press,
+        style = style,
+        onTextLayout = {
+            layout =
+                it
+        },
+    )
 }

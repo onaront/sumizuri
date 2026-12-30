@@ -31,6 +31,10 @@ import com.sumizuri.app.data.model.controls.TapLayout
 import com.sumizuri.app.data.model.reader.ReaderLookup
 import com.sumizuri.app.data.model.reader.ReaderMode
 import com.sumizuri.app.feature.elsewhere.ElsewhereNote
+import com.sumizuri.app.feature.learning.LocalScan
+import com.sumizuri.app.feature.learning.LocalStudy
+import com.sumizuri.app.feature.learning.rememberScan
+import com.sumizuri.app.feature.learning.rememberStudy
 import com.sumizuri.app.feature.reader.controls.ChaptersPanel
 import com.sumizuri.app.feature.reader.controls.DockPanel
 import com.sumizuri.app.feature.reader.controls.PageMenuPanel
@@ -41,10 +45,6 @@ import com.sumizuri.app.feature.reader.controls.fill
 import com.sumizuri.app.feature.reader.controls.rememberBedtime
 import com.sumizuri.app.feature.reader.lookup.DictionaryClient
 import com.sumizuri.app.feature.reader.lookup.LocalWordLookup
-import com.sumizuri.app.feature.learning.LocalStudy
-import com.sumizuri.app.feature.learning.LocalScan
-import com.sumizuri.app.feature.learning.rememberScan
-import com.sumizuri.app.feature.learning.rememberStudy
 import com.sumizuri.app.feature.reader.lookup.LookupResult
 import com.sumizuri.app.feature.reader.lookup.WordLookupPanel
 import com.sumizuri.app.feature.reader.lookup.webSearchFor
@@ -245,7 +245,8 @@ private fun Reader(state: ReaderState, actions: ReaderActions, translator: Reade
             pageFilterOf(settings.grayscale, settings.invertColors, settings.sepia, settings.contrast)
         }
     val study = rememberStudy(state) { auto = false }
-    val reading = com.sumizuri.app.feature.learning.readingText(state, study)
+    val reading = com.sumizuri.app.feature.learning
+        .readingText(state, study)
     CompositionLocalProvider(
         LocalWordLookup provides lookup,
         LocalStudy provides study,

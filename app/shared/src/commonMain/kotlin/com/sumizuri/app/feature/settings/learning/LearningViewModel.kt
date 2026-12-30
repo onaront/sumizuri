@@ -120,7 +120,10 @@ internal class LearningViewModel(val store: LearningStore) : ViewModel() {
     }
 
     fun compact() = run { store.compact() }
-    fun clearRecognition() = run { store.clearRecognition(); store.load() }
+    fun clearRecognition() = run {
+        store.clearRecognition()
+        store.load()
+    }
 
     fun remove(id: Long) = run { store.remove(id) }
 

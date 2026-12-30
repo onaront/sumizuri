@@ -20,7 +20,13 @@ fun paragraphsOf(pages: List<ReaderPage>): List<ReaderPage> = pages.flatMap { pa
         val base = page.baseText?.let(::splitParagraphs)?.takeIf { it.size == original.size }
         original.mapIndexed { index, text ->
             val part = paragraphPage(text)
-            if (base == null || part.imageUrl != null || base[index] == text) part else part.copy(baseText = base[index])
+            if (base == null || part.imageUrl != null ||
+                base[index] == text
+            ) {
+                part
+            } else {
+                part.copy(baseText = base[index])
+            }
         }
     }
 }

@@ -66,7 +66,13 @@ suspend fun paginate(
 }
 
 // A run of lines from one paragraph. It is the first of its paragraph when the paragraph starts there, and the rest of a paragraph that went on from the page before otherwise.
-data class NovelChunk(val text: String, val paragraph: Int, val first: Boolean, val picture: String? = null, val offset: Int = 0)
+data class NovelChunk(
+    val text: String,
+    val paragraph: Int,
+    val first: Boolean,
+    val picture: String? = null,
+    val offset: Int = 0,
+)
 
 // A place in the words: the paragraph and how far into it, from 0 to 1.
 data class NovelSpot(val paragraph: Int, val part: Float) : Comparable<NovelSpot> {

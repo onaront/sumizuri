@@ -74,7 +74,12 @@ data class ReaderState(
 }
 
 // One page of the reader, a picture or a block of text. A picture that was cut into tiles and shuffled carries the way to put it back.
-data class ReaderPage(val imageUrl: String?, val text: String?, val descramble: Descramble? = null, val baseText: String? = null)
+data class ReaderPage(
+    val imageUrl: String?,
+    val text: String?,
+    val descramble: Descramble? = null,
+    val baseText: String? = null,
+)
 
 // Why a chapter cannot be shown, either one of the fixed sentences or the words a source gave.
 sealed interface ReaderMessage {

@@ -20,6 +20,7 @@ import okio.Buffer
 import okio.BufferedSink
 import okio.FileSystem
 import okio.buffer
+import okio.use
 import kotlin.random.Random
 
 // Only use the catalog URLs. A locally imported archive cannot schedule a network request.

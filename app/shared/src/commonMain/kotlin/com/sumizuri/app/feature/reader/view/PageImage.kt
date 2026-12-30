@@ -102,7 +102,14 @@ fun PageImage(
         }
 
         is PageLoad.Ready -> {
-            com.sumizuri.app.feature.learning.StudyImage(panelKey(url, crop), state.slices, modifier, fit, bias, visibleRangePx)
+            com.sumizuri.app.feature.learning.StudyImage(
+                panelKey(url, crop),
+                state.slices,
+                modifier,
+                fit,
+                bias,
+                visibleRangePx,
+            )
             LaunchedEffect(
                 state,
             ) { onShape?.invoke(state.slices.sumOf { it.height }.toFloat() / state.slices.first().width) }

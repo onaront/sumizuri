@@ -188,5 +188,6 @@ private val RubyReading = Regex("""<(rt|rp)\b[^>]*>.*?</\1\s*>""", Spanning)
 internal fun epubTextPage(index: Int, markup: String): com.sumizuri.app.source.model.SourcePage {
     val plain = htmlToText(markup)
     val base = if (RubyReading.containsMatchIn(markup)) htmlToText(markup.replace(RubyReading, "")) else null
-    return com.sumizuri.app.source.model.SourcePage(index, text = plain, baseText = base)
+    return com.sumizuri.app.source.model
+        .SourcePage(index, text = plain, baseText = base)
 }
