@@ -4,11 +4,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import com.sumizuri.app.data.learning.Bubble
 import com.sumizuri.app.feature.reader.lookup.WordPick
+import com.sumizuri.app.feature.reader.translate.page.points.PagePixels
 
 internal data class WordMark(val page: String, val block: Bubble, val start: Int, val end: Int, val above: Boolean)
 
-// OCR often gives only the enclosing rectangle. Preserve line breaks when available,
-// then divide each line into character cells, with vertical columns read right to left.
+// Tap detection and painting use the same normalized boundaries, even after zooming.
 internal class WordOverlay(val block: Bubble) {
     private val lines = block.lineLengths.takeIf {
         it.isNotEmpty() && it.all { length -> length > 0 } &&
@@ -16,11 +16,28 @@ internal class WordOverlay(val block: Bubble) {
     } ?: listOf(block.text.length)
     private val offsets = lines.runningFold(0) { offset, length -> offset + length + if (block.vertical) 0 else 1 }
 
-    fun letter(box: Rect, point: Offset): Int? {
+    private val measured = mutableMapOf<Int, FloatArray?>()
+
+    private fun lineBox(box: Rect, i: Int, from: Float, to: Float): Rect {
+        val a = i.toFloat() / lines.size
+        val b = (i + 1f) / lines.size
+        val cell = if (block.vertical) Rect(1f - b, from, 1f - a, to) else Rect(from, a, to, b)
+        return cell.inPicture(box)
+    }
+
+    fun letter(box: Rect, point: Offset, pixels: PagePixels? = null): Int? {
         val x = (point.x - box.left) / box.width
         val y = (point.y - box.top) / box.height
         val line = (((if (block.vertical) 1f - x else y) * lines.size).toInt()).coerceIn(lines.indices)
-        val cell = ((if (block.vertical) y else x) * lines[line]).toInt().coerceIn(0, lines[line] - 1)
+        if (pixels != null && line !in measured) {
+            val image = Rect(0f, 0f, pixels.width.toFloat(), pixels.height.toFloat())
+            val bounds = lineBox(block.bounds(image), line, 0f, 1f)
+            val text = block.text.substring(offsets[line], offsets[line] + lines[line])
+            measured[line] = pixels.lineEdges(bounds, text, block.vertical)
+        }
+        val position = if (block.vertical) y else x
+        val index = measured[line]?.indexOfLast { it <= position } ?: (position * lines[line]).toInt()
+        val cell = index.coerceIn(0, lines[line] - 1)
         val at = offsets[line] + cell
         return listOf(at, at - 1, at + 1).firstOrNull {
             it in offsets[line] until offsets[line] + lines[line] && block.text[it].isLetter()
@@ -29,13 +46,14 @@ internal class WordOverlay(val block: Bubble) {
 
     fun boxes(box: Rect, start: Int, end: Int): List<Rect> = lines.indices.mapNotNull { i ->
         val count = lines[i]
-        val from = (start - offsets[i]).coerceIn(0, count) / count.toFloat()
-        val to = (end - offsets[i]).coerceIn(0, count) / count.toFloat()
+        fun edge(offset: Int): Float {
+            val index = (offset - offsets[i]).coerceIn(0, count)
+            return measured[i]?.get(index) ?: (index.toFloat() / count)
+        }
+        val from = edge(start)
+        val to = edge(end)
         if (from >= to) return@mapNotNull null
-        val a = i.toFloat() / lines.size
-        val b = (i + 1f) / lines.size
-        val cell = if (block.vertical) Rect(1f - b, from, 1f - a, to) else Rect(from, a, to, b)
-        cell.inPicture(box)
+        lineBox(box, i, from, to)
     }
 }
 

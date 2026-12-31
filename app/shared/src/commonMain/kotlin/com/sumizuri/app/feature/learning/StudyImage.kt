@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.toSize
 import com.sumizuri.app.core.quietly
 import com.sumizuri.app.data.learning.Bubble
 import com.sumizuri.app.feature.reader.translate.page.draw.pageWordsPainter
+import com.sumizuri.app.feature.reader.translate.page.points.PagePixels
+import com.sumizuri.app.feature.reader.translate.page.points.PixelRows
 import com.sumizuri.app.shared.resources.*
 import com.sumizuri.app.ui.kit.image.*
 import com.sumizuri.app.ui.kit.input.rememberCopyText
@@ -61,7 +63,8 @@ internal fun StudyImage(
     var area by remember(page, queue.selecting) { mutableStateOf<Rect?>(null) }
     val window = LocalWindowInfo.current
     val layout = remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val overlays = remember(blocks) { blocks.associateWith(::WordOverlay) }
+    val pixels = remember(slices) { PagePixels(slices.map(::PixelRows)) }
+    val overlays = remember(blocks, pixels) { blocks.associateWith(::WordOverlay) }
     val input = if (queue.selecting) {
         modifier.selectRegion(page, width, height, bias, { area = it }) { rect ->
             queue.selecting = false
@@ -71,7 +74,7 @@ internal fun StudyImage(
     } else if (blocks.isEmpty()) {
         modifier
     } else {
-        modifier.onGloballyPositioned { layout.value = it }.pointerInput(page, blocks, bias, study, width, height) {
+        modifier.onGloballyPositioned { layout.value = it }.pointerInput(page, overlays, bias, study, width, height) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 val picture = pictureIn(size.toSize(), width, height, bias)
@@ -92,7 +95,7 @@ internal fun StudyImage(
                     true
                 }
                 if (released == false) return@awaitEachGesture
-                val at = overlays.getValue(bubble).letter(bubble.bounds(picture), down.position)
+                val at = overlays.getValue(bubble).letter(bubble.bounds(picture), down.position, pixels)
                 if (released == null || at == null) {
                     study.clearLookup()
                     study.pause()
