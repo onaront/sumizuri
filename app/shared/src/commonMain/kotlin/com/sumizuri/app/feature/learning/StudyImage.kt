@@ -81,10 +81,7 @@ internal fun StudyImage(
                 val bubble = blocks
                     .filter { it.bounds(picture).contains(down.position) }
                     .minByOrNull { (it.right - it.left) * (it.bottom - it.top) }
-                if (bubble == null) {
-                    if (study.mark != null) study.clearLookup()
-                    return@awaitEachGesture
-                }
+                if (bubble == null) return@awaitEachGesture
                 down.consume()
                 val released = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
                     val up = waitForUpOrCancellation() ?: return@withTimeoutOrNull false
@@ -101,18 +98,23 @@ internal fun StudyImage(
                     study.pause()
                     selected = bubble
                 } else {
-                    val y = layout.value
-                        ?.takeIf { it.isAttached }
-                        ?.localToWindow(down.position)
-                        ?.y
-                    val above = if (y !=
-                        null
-                    ) {
-                        y > window.containerSize.height / 2f
+                    val coords = layout.value?.takeIf { it.isAttached }
+                    val line = bubble.bounds(picture)
+                    val bounds = if (coords == null) {
+                        line
                     } else {
-                        down.position.y > size.height / 2f
+                        Rect(
+                            coords.localToWindow(line.topLeft),
+                            coords.localToWindow(line.bottomRight),
+                        )
                     }
-                    study.tap(page, bubble, at, above)
+                    study.tap(
+                        page,
+                        bubble,
+                        at,
+                        bounds.center.y > window.containerSize.height / 2f,
+                        LookupAnchor(bounds, bubble.vertical),
+                    )
                 }
             }
         }
@@ -124,6 +126,9 @@ internal fun StudyImage(
             emptySet()
         }
     }
+    val mastery = remember(study.mastery, blocks) {
+        study.mastery?.let { scores -> blocks.associateWith { scores.spans(it.text) } }
+    }
     val mark = study.mark?.takeIf { it.page == page }
     SlicedImage(slices, input, fit, bias, visible) { picture ->
         area?.let { region ->
@@ -133,6 +138,11 @@ internal fun StudyImage(
         }
         for (block in blocks) {
             val box = block.bounds(picture)
+            for (span in mastery?.get(block).orEmpty()) {
+                for (cell in overlays.getValue(block).boxes(box, span.start, span.end)) {
+                    drawRect(span.tint(), cell.topLeft, cell.size)
+                }
+            }
             if (block in highlighted) drawRect(Color(0x55F2AC00), box.topLeft, box.size)
             if (study.profile.showOutlines) {
                 drawRect(Color(0xAA008497), box.topLeft, box.size, style = Stroke(1.5.dp.toPx()))

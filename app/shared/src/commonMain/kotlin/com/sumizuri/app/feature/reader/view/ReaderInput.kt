@@ -21,6 +21,7 @@ import com.sumizuri.app.data.model.controls.KeyPlace
 import com.sumizuri.app.data.model.controls.ReaderAction
 import com.sumizuri.app.data.model.controls.TapLayout
 import com.sumizuri.app.data.model.controls.readerActionOf
+import com.sumizuri.app.feature.learning.LocalStudy
 import com.sumizuri.app.feature.reader.at
 import com.sumizuri.app.ui.controls.KeyChord
 import com.sumizuri.app.ui.controls.LocalKeyBinds
@@ -46,6 +47,7 @@ fun Modifier.readerInput(
     val controls by rememberUpdatedState(LocalReaderControls.current)
     val binds by rememberUpdatedState(LocalKeyBinds.current)
     val act by rememberUpdatedState(onAction)
+    val study by rememberUpdatedState(LocalStudy.current)
     val zoom by rememberUpdatedState(LocalPinchZoom.current)
 
     // Runs an action where it does not matter whether the reader did it.
@@ -90,7 +92,15 @@ fun Modifier.readerInput(
                         waiting = null
                         if (controls.longTapMenu) perform(ReaderAction.PageMenu, true)
                     },
-                    onTap = { tapped ->
+                    onTap = tap@{ tapped ->
+                        // OCR hits are handled by the image. A completed tap anywhere else,
+                        // including the page margins, dismisses the lookup before resolving a tap zone.
+                        val lookup = study
+                        if (lookup?.mark != null) {
+                            waiting = null
+                            lookup.dismissTop()
+                            return@tap
+                        }
                         // A zoomed page is drawn larger than the window, so the zone of a tap is found by where it lands on the window.
                         val at = zoom?.onWindow(tapped) ?: tapped
                         val action = controls.actionForTap(

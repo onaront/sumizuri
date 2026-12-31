@@ -31,11 +31,7 @@ import com.sumizuri.app.data.model.controls.TapLayout
 import com.sumizuri.app.data.model.reader.ReaderLookup
 import com.sumizuri.app.data.model.reader.ReaderMode
 import com.sumizuri.app.feature.elsewhere.ElsewhereNote
-import com.sumizuri.app.feature.learning.LocalScan
-import com.sumizuri.app.feature.learning.LocalStudy
-import com.sumizuri.app.feature.learning.ScanButton
-import com.sumizuri.app.feature.learning.rememberScan
-import com.sumizuri.app.feature.learning.rememberStudy
+import com.sumizuri.app.feature.learning.*
 import com.sumizuri.app.feature.reader.controls.ChaptersPanel
 import com.sumizuri.app.feature.reader.controls.DockPanel
 import com.sumizuri.app.feature.reader.controls.PageMenuPanel
@@ -246,8 +242,7 @@ private fun Reader(state: ReaderState, actions: ReaderActions, translator: Reade
             pageFilterOf(settings.grayscale, settings.invertColors, settings.sepia, settings.contrast)
         }
     val study = rememberStudy(state) { auto = false }
-    val reading = com.sumizuri.app.feature.learning
-        .readingText(state, study)
+    val reading = readingText(state, study)
     CompositionLocalProvider(
         LocalWordLookup provides lookup,
         LocalStudy provides study,
@@ -265,6 +260,10 @@ private fun Reader(state: ReaderState, actions: ReaderActions, translator: Reade
                     if (state.mode == ReaderMode.Continuous) TapLayout.Continuous else TapLayout.Paged,
                     actions.onSettings,
                     actions.onTapZones,
+                    onStartScan = {
+                        close()
+                        controls = false
+                    },
                     onDismiss = close,
                 )
 
@@ -390,7 +389,7 @@ private fun Reader(state: ReaderState, actions: ReaderActions, translator: Reade
                         ),
                     )
                 }
-                ScanButton(controls && panel == DockPanel.None, shownPage) { controls = false }
+                ScanFeedback(shownPage)
             }
         }
     }

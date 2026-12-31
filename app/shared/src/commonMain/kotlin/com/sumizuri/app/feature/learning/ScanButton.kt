@@ -12,12 +12,13 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
+import com.sumizuri.app.data.learning.OcrEngine
 import com.sumizuri.app.shared.resources.*
 import com.sumizuri.app.ui.kit.image.pictureIn
 import com.sumizuri.app.ui.language.stringResource
 
 @Composable
-internal fun BoxScope.ScanButton(visible: Boolean, index: Int, hideControls: () -> Unit) {
+internal fun BoxScope.ScanFeedback(index: Int) {
     val study = LocalStudy.current ?: return
     val queue = LocalScan.current ?: return
     val page = queue.pageAt(index) ?: return
@@ -34,10 +35,10 @@ internal fun BoxScope.ScanButton(visible: Boolean, index: Int, hideControls: () 
             queue.manualEmpty = false
         }
     }
-    if (visible || queue.selecting || queue.manualBusy || queue.manualFailed || queue.manualEmpty) {
+    if (queue.selecting || queue.manualBusy || queue.manualFailed || queue.manualEmpty) {
         Surface(
             Modifier
-                .align(if (visible) Alignment.CenterEnd else Alignment.TopCenter)
+                .align(Alignment.TopCenter)
                 .safeDrawingPadding()
                 .padding(8.dp)
                 .widthIn(max = 160.dp),
@@ -47,13 +48,11 @@ internal fun BoxScope.ScanButton(visible: Boolean, index: Int, hideControls: () 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 val message = when {
                     queue.manualBusy -> Res.string.learn_scanning
-                    queue.manualFailed || queue.errors[page] == true -> Res.string.learn_scan_failed
-                    queue.manualEmpty || queue.results[page]?.isEmpty() == true -> Res.string.learn_scan_empty
+                    queue.manualFailed -> Res.string.learn_scan_failed
+                    queue.manualEmpty -> Res.string.learn_scan_empty
                     else -> null
                 }
-                if (message !=
-                    null
-                ) {
+                if (message != null) {
                     Text(
                         stringResource(message),
                         Modifier.padding(8.dp),
@@ -62,45 +61,47 @@ internal fun BoxScope.ScanButton(visible: Boolean, index: Int, hideControls: () 
                 }
                 if (queue.selecting) {
                     TextButton({ queue.selecting = false }) { Text(stringResource(Res.string.cancel)) }
-                } else if (visible && !queue.manualBusy) {
-                    val manual = study.profile.manualScan && queue.mapped == null &&
-                        queue.provider.config.engine != com.sumizuri.app.data.learning.OcrEngine.Mokuro
-                    TextButton({
-                        study.clearLookup()
-                        if (manual) {
-                            queue.overlay = true
-                            queue.requested = index
-                            queue.revision++
-                        } else {
-                            queue.overlay = !queue.overlay
-                            queue.paused = !queue.overlay
-                        }
-                    }) {
-                        Text(
-                            stringResource(
-                                if (!manual &&
-                                    queue.overlay
-                                ) {
-                                    Res.string.ocr_hide
-                                } else {
-                                    Res.string.learn_ocr_button
-                                },
-                            ),
-                        )
-                    }
-                    if (queue.provider.manual) {
-                        TextButton({
-                            study.clearLookup()
-                            queue.selecting = true
-                            hideControls()
-                            study.pause()
-                        }) { Text(stringResource(Res.string.ocr_area)) }
-                    }
                 }
             }
         }
     }
     study.Dialogs()
+}
+
+@Composable
+internal fun ScanActions(queue: RecognitionQueue, onStartScan: () -> Unit) {
+    val study = LocalStudy.current ?: return
+    val index = queue.visiblePage
+    val page = queue.pageAt(index) ?: return
+    val manual = study.profile.manualScan && queue.mapped == null && queue.provider.config.engine != OcrEngine.Mokuro
+    Row {
+        TextButton({
+            study.clearLookup()
+            if (manual) {
+                queue.overlay = true
+                queue.requested = index
+                queue.revision++
+                onStartScan()
+            } else {
+                queue.overlay = !queue.overlay
+                queue.paused = !queue.overlay
+            }
+        }, enabled = !queue.manualBusy && !queue.selecting) {
+            Text(stringResource(if (!manual && queue.overlay) Res.string.ocr_hide else Res.string.learn_ocr_button))
+        }
+        if (queue.provider.manual) {
+            TextButton({
+                study.clearLookup()
+                queue.selecting = true
+                study.pause()
+                onStartScan()
+            }, enabled = !queue.manualBusy && !queue.selecting) { Text(stringResource(Res.string.ocr_area)) }
+        }
+    }
+    when {
+        queue.errors[page] == true -> Text(stringResource(Res.string.learn_scan_failed))
+        queue.results[page]?.isEmpty() == true -> Text(stringResource(Res.string.learn_scan_empty))
+    }
 }
 
 internal fun Rect.inPicture(image: Rect) = Rect(

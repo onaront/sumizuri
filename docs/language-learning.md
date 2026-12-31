@@ -14,7 +14,7 @@ The catalog downloads English-language [Yomitan editions](https://github.com/yom
 
 Use **Import Yomitan ZIP** for version 3 term, kanji, frequency or pitch dictionaries. Each ZIP is installed separately. Cancellation during import rolls back the current dictionary. Replacing a dictionary with the same title preserves profile selections.
 
-Existing 0.6.0 entries remain searchable. Reimport the original ZIP to add formatting, images and attribution that 0.6.0 did not retain. Banks can be up to 16 MiB each. The viewer supports native text styles, lists, cross-references and local images up to 4 MiB each. It does not load external dictionary images or run web code.
+Existing 0.6.0 entries remain searchable. Reimport the original ZIP to add formatting, images and attribution that 0.6.0 did not retain. Banks can be up to 16 MiB each. The viewer supports native text styles, lists, cross-references and local images up to 4 MiB each. The Hoshi viewer uses bundled scripts for display. It accepts local dictionary images and limits each lookup to 6 MiB of image data. It does not load external dictionary images.
 
 Each learning profile has its own enabled dictionaries, priority order, lookup preferences and optional history. **Rename active profile** preserves title assignments. Choose a library title to preview the assigned profile. **Exit preview** returns to the active profile.
 
@@ -24,14 +24,29 @@ Deleting a dictionary removes it from all learning profiles. SQLite reuses the s
 
 - **Frequency** shows dictionary values. For sources that report numeric ranks, you can enable the arithmetic mean. Different source corpora may rank the same word differently.
 - **Pitch accent** shows the supplied accent position. The line indicates high and low pitch. The final circle represents a following particle.
-- **Popup layout** controls the width, position and color scheme. The e-ink option uses high contrast.
+- **Popup layout** controls the width, opacity, manga window height, color scheme and placement outside manga. The e-ink option uses high contrast.
 - **Pronunciation** starts off disabled. Choosing JapanesePod101 or a custom HTTPS audio endpoint allows **Listen** to request audio for a word. The provider receives the word or reading included in the URL. For a custom provider, use a direct audio URL with `{term}` and/or `{reading}` placeholders. Each value is URL encoded. Avoid credentials in the URL.
 
 Dictionary searches and history stay on this device. The learning database is separate from the library backup. Keep your original ZIPs.
 
+## Dictionary windows
+
+On iOS and Android, Hoshi renders entries by default. Reimport older Yomitan archives to recover their full structured definitions. You can turn off **Hoshi dictionary renderer** under **Popup layout** to use the native view. Desktop uses the native view.
+
+In manga, drag the handle to move the dictionary. Tap a word in a definition to look it up. Tap outside the window to dismiss one level without turning the page or opening reader controls. The three most recent windows stay mounted. Use the bookmark to save locally or the copy menu for text.
+
+On iOS, **AnkiMobile deck** enables A+ for a deck that uses Basic notes with Front and Back fields. Tapping A+ passes the spelling, reading, definition and sentence to AnkiMobile. Leave the deck field blank to disable it.
+
+## Renshuu
+
+1. Open **Settings → Language learning → Renshuu** and select **Connect Renshuu**. Enter the API token from your Renshuu settings. The token is protected on this device and belongs to the active learning profile.
+2. Use **Choose list or schedule** to select a vocabulary destination. Tap **R+** in a dictionary entry, or **Add to Renshuu** in the native view. This sends the headword to [Renshuu](https://api.renshuu.org/) and adds a unique exact match directly. If there are multiple matches or no exact match, select a result to add it. The export does not send manga images or sentences.
+3. Optionally select **Refresh studied vocabulary**. Each page of results uses one API call. A completed download replaces the previous offline copy. Turn on highlighting for manga or novels and reopen the chapter. Green marks studied spellings at or above the threshold (70% by default), orange marks lower scores. The reader uses the longest matching spelling, so inflections can be missed and homographs can share a color.
+4. Refresh manually to pick up changes. Disconnecting or replacing the token removes the local destination and downloaded words. Your lists and schedules on Renshuu are unaffected.
+
 ## Novels in 0.6.2
 
-Enable **Hold words in novels for dictionary lookup**. Hold the first character of a Japanese word or any letter in a space-delimited word. This uses the learning dictionary in place of the online hold gesture while enabled. Tap the sentence to copy it. **Save word** keeps the spelling, reading, definition, sentence and title on this device. Return to the active learning profile in settings to copy or remove entries. Highlights match exact spellings.
+Enable **Hold words in novels for dictionary lookup**. Hold the first character of a Japanese word or any letter in a space-delimited word. This uses the learning dictionary in place of the online hold gesture while enabled. Use the copy menu to copy a sentence in Hoshi, or tap the sentence in the native viewer. **Save word** keeps the spelling, reading, definition, sentence and title on this device. Return to the active learning profile in settings to copy or remove entries. Highlights match exact spellings.
 
 ## Recognition in 0.6.3
 
@@ -41,7 +56,7 @@ Enable **Hold words in novels for dictionary lookup**. Hold the first character 
 
 1. Enable **Tap recognized bubbles in manga** and install a dictionary.
 2. Open a chapter. In reader settings under **Pages**, you can pause or resume scanning, see page and failure counts, or import Mokuro text.
-3. Tap a word directly on the manga to highlight it and see definitions on the opposite side of the screen. Tap the highlighted word again to close the popup. Hold recognized text for bubble actions. Use **Copy bubble** to copy all the text or **Save bubble image** to export a JPEG of the recognized area. **Save word** stores a text entry. Saved spellings tint matching regions when highlighting is on.
+3. Tap a word directly on the manga to highlight it and open a dictionary beside vertical text or above or below horizontal text when space allows. Tap the highlighted word again to close the popup. Hold recognized text for bubble actions. Use **Copy bubble** to copy all the text or **Save bubble image** to export a JPEG of the recognized area. **Save word** stores a text entry. Saved spellings tint matching regions when highlighting is on.
 
 The overlay pauses while page translation is active. Incognito mode skips the recognition cache. Explicitly saved words and exported files persist. Generated OCR uses the chapter and page address, so sources that refresh addresses may need a new scan.
 
@@ -53,9 +68,9 @@ In **Settings → Language learning**, enable learning and **Tap recognized bubb
 
 Apple Vision reads the page on the device. No separate model download is needed. Tap the manga text once for lookup. Character positions are estimated from the recognized lines, so hold the text and choose the word from the transcription if needed. A dictionary is optional for copying text. The Japanese profile prioritizes Japanese when the device supports it. Stylized lettering and vertical columns can be harder to recognize.
 
-Text outlines start hidden. Enable **Show text outlines** in Language learning to see recognition boundaries. **Hide OCR** hides the overlay and pauses automatic scanning. **OCR** restores it. With **Scan pages manually** enabled, **OCR** scans only the current page. Saved Mokuro text still loads automatically.
+Text outlines start hidden. Enable **Show text outlines** in Language learning to see recognition boundaries. In **Reader settings → Pages**, **Hide OCR** hides the overlay and pauses automatic scanning. **OCR** restores it. With **Scan pages manually** enabled, **OCR** scans only the current page. Saved Mokuro text still loads automatically.
 
-If recognition misses a line, show the reader controls and tap **Scan area**. Tap the center of a bubble for a close scan, or drag a rectangle around just the text. Tap **Cancel** to return to normal reading. The manual crop comes from the displayed page and is not added to the recognition cache.
+If recognition misses a line, open **Reader settings → Pages → Scan area**. Tap the center of a bubble for a close scan, or drag a rectangle around just the text. Tap **Cancel** to return to normal reading. The manual crop comes from the displayed page and is not added to the recognition cache.
 
 The reader controls show scan status. Open **Pages** in reader settings for chapter progress, pause and resume, or a matching Mokuro file. If you want to scan a chapter again, clear the generated OCR cache in Language learning settings before reopening it.
 
@@ -96,4 +111,4 @@ Lens uses an unofficial protocol and requires a key authorized for the Lens endp
 
 For Hayai, enter an HTTPS server address and an optional bearer token. The client appends `/v1/ocr` when needed. It posts a JPEG in a multipart field named `image` and accepts a JSON `text` value or the first element of `texts`.
 
-Selecting a remote engine opens a confirmation dialog. Choosing **Allow uploads and save** permits automatic uploads for nearby pages and, if enabled, the entire chapter. Keys are protected with the device secret store. If the device cannot protect a key, saving it fails. To stop uploads, select the local engine or **Mokuro only**. Incognito reading disables remote OCR and persistent recognition caching.
+Selecting a remote engine opens a confirmation dialog. Choosing **Allow uploads and save** permits automatic uploads for nearby pages and, if enabled, the entire chapter. Keys are protected with the device secret store. If the device cannot protect a key, saving it fails. Switching engines retains your protected Lens key for this learning profile. Choose **Forget saved Lens key** to remove it. To stop uploads, select the local engine or **Mokuro only**. Incognito reading disables remote OCR and persistent recognition caching.

@@ -85,6 +85,7 @@ fun ReaderSettingsPanel(
     tapLayout: TapLayout,
     onSettings: (ReaderSettings) -> Unit,
     onTapZones: (TapLayout, Boolean) -> Unit,
+    onStartScan: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var part by remember { mutableStateOf(lastPart) }
@@ -111,7 +112,7 @@ fun ReaderSettingsPanel(
             lastPart = it
         }
         Column(Modifier.weight(1f, fill = false).panelScroll(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (part == SheetPart.Layout) com.sumizuri.app.feature.learning.ScanControls()
+        if (part == SheetPart.Layout) com.sumizuri.app.feature.learning.ScanControls(onStartScan)
         if (settings.override && part == SheetPart.Layout) {
             Text(
                 stringResource(Res.string.reader_only_title_hint),

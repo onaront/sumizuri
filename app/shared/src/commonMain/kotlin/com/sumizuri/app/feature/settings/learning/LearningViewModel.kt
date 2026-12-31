@@ -109,6 +109,8 @@ internal class LearningViewModel(val store: LearningStore) : ViewModel() {
 
     fun edit(update: (LearningProfile) -> LearningProfile) = change { it.edit(update) }
 
+    fun saveRenshuu(account: RenshuuAccount, words: Map<String, Int>) = run { store.saveRenshuu(account, words) }
+
     fun move(id: Long, offset: Int) {
         val ids = state?.books?.map { it.id }?.toMutableList() ?: return
         val index = ids.indexOf(id)

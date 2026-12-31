@@ -10,7 +10,16 @@ data class OcrConfig(
     val endpoint: String = "",
     val sealedKey: String = "",
     val uploadAllowed: Boolean = false,
-)
+    val inactiveLensKey: String = "",
+) {
+    val lensKey get() = if (engine.usesLens) sealedKey else inactiveLensKey
+
+    fun switchTo(next: OcrConfig) = if (next.engine.usesLens) next else next.copy(inactiveLensKey = lensKey)
+
+    fun forgetLens() = if (engine.usesLens) OcrConfig() else copy(inactiveLensKey = "")
+}
+
+internal val OcrEngine.usesLens get() = this == OcrEngine.Lens || this == OcrEngine.Automatic
 
 enum class Trigger { Tap, Hold, Hover, ShiftClick, Off }
 
@@ -30,7 +39,12 @@ data class LearningProfile(
     val audio: String = "",
     val appearance: Appearance = Appearance.System,
     val placement: Placement = Placement.Center,
-    val width: Int = 480,
+    val width: Int = 430,
+    val popupHeight: Int = 360,
+    val popupOpacity: Int = 100,
+    val hoshi: Boolean = true,
+    val renshuu: RenshuuAccount? = null,
+    val ankiDeck: String = "",
     val averageFrequency: Boolean = false,
     val fontSize: Int = 16,
     val saved: List<SavedWord> = emptyList(),
@@ -72,6 +86,7 @@ data class LearningSettings(
                     name = name,
                     history = emptyList(),
                     saved = emptyList(),
+                    renshuu = null,
                     ocr = OcrConfig(),
                     mokuroServer = "",
                 ),

@@ -38,7 +38,12 @@ internal fun OcrSelection(profile: LearningProfile, model: LearningViewModel) {
     ChoiceSetting(Res.string.ocr_engine, engines, selectedEngine, { engineName(it) }) { engine ->
         if (!model.busy) {
             when (engine) {
-                OcrEngine.Local, OcrEngine.Mokuro, OcrEngine.Manga -> model.edit { it.copy(ocr = OcrConfig(engine)) }
+                OcrEngine.Local, OcrEngine.Mokuro, OcrEngine.Manga -> model.edit {
+                    it.copy(
+                        ocr = it.ocr.switchTo(OcrConfig(engine)),
+                    )
+                }
+
                 else -> pending = engine
             }
         }
@@ -61,9 +66,14 @@ internal fun OcrSelection(profile: LearningProfile, model: LearningViewModel) {
         ) { Text(stringResource(Res.string.ocr_configure)) }
     }
     if (config.engine == OcrEngine.Mokuro) Text(stringResource(Res.string.ocr_mokuro_hint))
+    if (config.lensKey.isNotEmpty()) {
+        TextButton({ model.edit { it.copy(ocr = it.ocr.forgetLens()) } }, enabled = !model.busy) {
+            Text(stringResource(Res.string.ocr_forget_lens))
+        }
+    }
     pending?.let { selected ->
         UploadDialog(selected, config, { pending = null }) { accepted ->
-            model.edit { it.copy(ocr = accepted) }
+            model.edit { it.copy(ocr = it.ocr.switchTo(accepted)) }
             pending = null
         }
     }
@@ -76,7 +86,8 @@ private fun UploadDialog(engine: OcrEngine, current: OcrConfig, dismiss: () -> U
     var secret by remember { mutableStateOf("") }
     var failed by remember { mutableStateOf(false) }
     val url = if (hayai) hayaiUrl(endpoint) else ""
-    val ready = url != null && (hayai || secret.isNotBlank())
+    val reuse = engine.usesLens && current.lensKey.isNotEmpty() && secret.isBlank()
+    val ready = url != null && (hayai || reuse || secret.isNotBlank())
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text(engineName(engine)) },
@@ -101,12 +112,13 @@ private fun UploadDialog(engine: OcrEngine, current: OcrConfig, dismiss: () -> U
                 AppTextField(secret, { secret = it }, singleLine = true, secret = true, label = {
                     Text(stringResource(if (hayai) Res.string.ocr_token else Res.string.ocr_key))
                 })
+                if (reuse) Text(stringResource(Res.string.ocr_key_saved))
                 if (failed) Text(stringResource(Res.string.ocr_key_error), color = MaterialTheme.colorScheme.error)
             }
         },
         confirmButton = {
             TextButton({
-                val sealed = runCatching { sealOcrKey(secret) }.getOrNull()
+                val sealed = if (reuse) current.lensKey else runCatching { sealOcrKey(secret) }.getOrNull()
                 if (sealed == null) failed = true else save(OcrConfig(engine, url.orEmpty(), sealed, true))
             }, enabled = ready) { Text(stringResource(Res.string.ocr_allow)) }
         },

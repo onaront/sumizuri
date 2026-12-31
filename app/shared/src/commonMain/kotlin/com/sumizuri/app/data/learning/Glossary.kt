@@ -14,7 +14,7 @@ internal val JsonElement?.value get() = (this as? JsonPrimitive)?.contentOrNull.
 internal data class Mark(val start: Int, val end: Int, val style: String)
 
 @Serializable
-internal data class Formatting(val marks: List<Mark>, val images: List<String>)
+internal data class Formatting(val marks: List<Mark>, val images: List<String>, val content: JsonArray? = null)
 
 // Convert structured content to text and a small set of native spans. No dictionary
 // markup, scripts, external images or styles are executed by a browser.
@@ -31,7 +31,15 @@ internal class Glossary(items: JsonArray) {
             render(item, 0)
         }
         body = text.toString().trimEnd()
-        formatting = if (marks.isEmpty() && images.isEmpty()) "" else Json.encodeToString(Formatting(marks, images))
+        // Keep the original structure alongside native spans. Old entries decode with null content.
+        formatting =
+            if (items.size == 1 &&
+                items.first() is JsonPrimitive
+            ) {
+                ""
+            } else {
+                Json.encodeToString(Formatting(marks, images, items))
+            }
     }
 
     private fun line() {

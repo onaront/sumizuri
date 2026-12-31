@@ -7,6 +7,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.sumizuri.app.data.learning.*
 import com.sumizuri.app.feature.learning.Pod
+import com.sumizuri.app.feature.learning.hasAnkiMobile
+import com.sumizuri.app.feature.learning.hoshiAvailable
 import com.sumizuri.app.feature.learning.validAudioSource
 import com.sumizuri.app.shared.resources.*
 import com.sumizuri.app.ui.kit.input.ActionButton
@@ -20,15 +22,62 @@ import com.sumizuri.app.ui.language.stringResource
 internal fun PopupSettings(profile: LearningProfile, model: LearningViewModel) {
     SettingsSection(Res.string.learn_layout) {
         padded {
-            ChoiceSetting(Res.string.learn_width, listOf(340, 480, 680), profile.width, {
+            ChoiceSetting(Res.string.learn_width, listOf(340, 430, 480, 680), profile.width, {
                 stringResource(
                     when (it) {
                         340 -> Res.string.learn_narrow
+                        430 -> Res.string.hoshi_default
                         680 -> Res.string.learn_wide
                         else -> Res.string.learn_regular
                     },
                 )
             }) { width -> model.edit { it.copy(width = width) } }
+        }
+        padded {
+            ChoiceSetting(
+                Res.string.hoshi_height,
+                listOf(280, 360, 460, 560),
+                profile.popupHeight,
+                { it.toString() },
+            ) { height ->
+                model.edit { it.copy(popupHeight = height) }
+            }
+        }
+        padded {
+            ChoiceSetting(
+                Res.string.hoshi_opacity,
+                listOf(70, 80, 90, 100),
+                profile.popupOpacity,
+                { "$it%" },
+            ) { opacity ->
+                model.edit { it.copy(popupOpacity = opacity) }
+            }
+        }
+        if (hoshiAvailable) {
+            row {
+                SwitchSetting(Res.string.hoshi_renderer, profile.hoshi, { enabled ->
+                    model.edit { it.copy(hoshi = enabled) }
+                }, Res.string.hoshi_hint, enabled = !model.busy)
+            }
+        }
+        if (hasAnkiMobile && profile.hoshi) {
+            padded {
+                var deck by remember(profile.name, profile.ankiDeck) { mutableStateOf(profile.ankiDeck) }
+                Column {
+                    AppTextField(
+                        deck,
+                        { deck = it.take(120) },
+                        singleLine = true,
+                        label = { Text(stringResource(Res.string.hoshi_deck)) },
+                    )
+                    Text(stringResource(Res.string.hoshi_deck_hint))
+                    ActionButton(
+                        Res.string.hoshi_deck_save,
+                        { model.edit { it.copy(ankiDeck = deck.trim()) } },
+                        enabled = !model.busy && deck.trim() != profile.ankiDeck,
+                    )
+                }
+            }
         }
         padded {
             ChoiceSetting(Res.string.learn_place, Placement.entries, profile.placement, {

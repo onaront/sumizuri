@@ -3,6 +3,9 @@ package com.sumizuri.app.feature.learning
 import androidx.compose.runtime.*
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.sumizuri.app.data.LocalAppContainer
 import com.sumizuri.app.data.learning.*
 import com.sumizuri.app.data.model.Kind
@@ -11,6 +14,9 @@ import com.sumizuri.app.feature.reader.lookup.WordPick
 import com.sumizuri.app.shared.resources.*
 import com.sumizuri.app.ui.language.stringResource
 import kotlinx.coroutines.*
+
+internal fun MasterySpan.tint() = androidx.compose.ui.graphics
+    .Color(if (known) 0x4936BA77L else 0x55E4784EL)
 
 internal val LocalStudy = compositionLocalOf<Study?> { null }
 
@@ -33,6 +39,8 @@ internal class Study(
     val pause: () -> Unit,
 ) {
     var profile by mutableStateOf(initial)
+    private var anchor by mutableStateOf<LookupAnchor?>(null)
+    var mastery by mutableStateOf<RenshuuVocabulary?>(null)
     private var sentence = ""
     private var stack by mutableStateOf<List<Pair<String, List<Word>>>>(emptyList())
     private var job: Job? = null
@@ -44,10 +52,20 @@ internal class Study(
     fun clearLookup() {
         job?.cancel()
         stack = emptyList()
+        anchor = null
         mark = null
     }
 
-    fun tap(page: String, block: Bubble, at: Int, above: Boolean) {
+    fun dismissTop() {
+        if (stack.size < 2) clearLookup() else keep(stack.lastIndex)
+    }
+
+    private fun keep(count: Int) {
+        job?.cancel()
+        stack = stack.take(count)
+    }
+
+    fun tap(page: String, block: Bubble, at: Int, above: Boolean, target: LookupAnchor? = null) {
         val old = mark
         if (old != null && old.page == page && old.block == block && at in old.start until old.end) {
             clearLookup()
@@ -55,6 +73,7 @@ internal class Study(
         }
         val start = wordStart(block.text, at)
         clearLookup()
+        anchor = target
         mark = WordMark(page, block, start, start + 1, above)
         if (!pick(block.text, at)) clearLookup()
     }
@@ -116,9 +135,12 @@ internal class Study(
     }
 
     @Composable
-    fun marked(text: String) = remember(text, profile.saved, profile.highlight) {
+    fun marked(text: String) = remember(text, profile.saved, profile.highlight, mastery) {
         buildAnnotatedString {
             append(text)
+            for (range in mastery?.spans(text).orEmpty()) {
+                addStyle(SpanStyle(background = range.tint()), range.start, range.end)
+            }
             if (profile.highlight) {
                 for (word in profile.saved) {
                     if (word.term.isEmpty()) continue
@@ -155,20 +177,37 @@ internal class Study(
             )
         }
         val (query, words) = stack.lastOrNull() ?: return
-        LookupPopup(
-            words, profile, query, store::image, ::clearLookup,
-            if (stack.size > 1) {
-                (
-                    {
-                        job?.cancel()
-                        stack = stack.dropLast(1)
-                    }
-                    )
-            } else {
-                null
-            },
-            sentence, ::save, mark?.above, ::search,
-        )
+        val target = anchor
+        if (target == null) {
+            LookupPopup(
+                words, profile, query, store::image, ::clearLookup,
+                if (stack.size > 1) ::dismissTop else null, sentence, ::save, mark?.above, search = ::search,
+            )
+            return
+        }
+        NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = true) {
+            dismissTop()
+        }
+        // Keep the immediate parents mounted so a child lookup preserves scroll and drag state.
+        for (i in maxOf(0, stack.lastIndex - 2)..stack.lastIndex) {
+            val item = stack[i]
+            key(i) {
+                LookupPopup(
+                    item.second, profile, item.first, store::image,
+                    { if (i == 0) clearLookup() else keep(i) },
+                    null, sentence, ::save, mark?.above, target, i,
+                    { if (stack.lastIndex > i) keep(i + 1) },
+                    stack
+                        .getOrNull(i + 1)
+                        ?.takeIf { it.second.isNotEmpty() }
+                        ?.first
+                        ?.length ?: 0,
+                ) { text, prefix ->
+                    keep(i + 1)
+                    search(text, prefix)
+                }
+            }
+        }
     }
 }
 
@@ -182,7 +221,15 @@ internal fun rememberStudy(state: ReaderState, pause: () -> Unit): Study? {
         LaunchedEffect(Unit) {
             val settings = runCatching { store.load().settings.forTitle(state.titleId, state.kind.code) }.getOrNull()
             if (settings?.enabled == true) {
-                study = Study(store, scope, state.titleId, state.kind.code, state.titleName, settings.profile, pause)
+                val reader =
+                    Study(store, scope, state.titleId, state.kind.code, state.titleName, settings.profile, pause)
+                study = reader
+                val account = settings.profile.renshuu
+                if (account != null && account.cache.isNotEmpty() &&
+                    (if (state.kind == Kind.Manga) account.manga else account.novels)
+                ) {
+                    reader.mastery = store.renshuuVocabulary(account)
+                }
             }
         }
         if (state.kind != Kind.Manga) study?.Dialogs()

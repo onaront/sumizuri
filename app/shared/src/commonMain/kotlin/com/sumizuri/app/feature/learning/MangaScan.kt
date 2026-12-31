@@ -65,6 +65,7 @@ internal fun rememberScan(state: ReaderState, page: Int, study: Study?, translat
     }
     DisposableEffect(queue) { onDispose { queue.provider.close() } }
     val at by rememberUpdatedState(page - start)
+    SideEffect { queue.visiblePage = at }
     val models = LocalAppContainer.current.pageModels
     val status by models.state.collectAsState()
     val only = if (study.profile.manualScan) queue.requested else null
@@ -79,8 +80,10 @@ internal fun rememberScan(state: ReaderState, page: Int, study: Study?, translat
 }
 
 @Composable
-internal fun ScanControls() {
+internal fun ScanControls(onStartScan: () -> Unit) {
     val queue = LocalScan.current ?: return
+    Text(stringResource(Res.string.learn_ocr), style = MaterialTheme.typography.titleMedium)
+    ScanActions(queue, onStartScan)
     val scope = rememberCoroutineScope()
     var error by remember(queue) { mutableStateOf(false) }
     val pick = rememberFilesImporter { files ->
@@ -109,8 +112,14 @@ internal fun ScanControls() {
         ?.ocr
         ?.engine == OcrEngine.Manga
     val missing = wantsManga && queue.provider.config.engine != OcrEngine.Manga
-    if (queue.mapped == null && (queue.provider.fallback || missing)) {
-        Text(stringResource(Res.string.manga_ocr_fallback))
+    if (queue.mapped == null && wantsManga) {
+        val message = when (queue.fallback) {
+            MangaFallback.Empty -> Res.string.manga_ocr_empty
+            MangaFallback.Load -> Res.string.manga_ocr_load
+            MangaFallback.Scan -> Res.string.manga_ocr_scan
+            null -> if (missing) Res.string.manga_ocr_fallback else null
+        }
+        if (message != null) Text(stringResource(message))
     }
     Text(stringResource(Res.string.learn_scan_count, queue.results.size, queue.total, queue.failures))
     if (LocalStudy.current?.profile?.manualScan != true) {

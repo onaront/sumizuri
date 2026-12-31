@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-sumizuri'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<style>
+/* HOSHI_CSS */
+html, body {
+    --accent-color: #3472bf; --pronunciation-annotation-color: #4579bf;
+    --background-color-dark1: #f5f5f5; --text-color-light2: #525252;
+    --text-color: #181818; background: transparent; line-height: 1.4; }
+html.dark, html.dark body {
+    --text-color: #f1f1f1; --text-color-light1: #ddd; --text-color-light2: #ccc;
+    --text-color-light3: #bbb; --text-color-light4: #aaa; --background-color-dark1: #353535;
+    --accent-color: #9fc4ff; --pronunciation-annotation-color: #a8ceff; color-scheme: dark;
+}
+.entry-header { display: flex; flex-wrap: wrap; align-items: center; column-gap: 4px; overflow-wrap: anywhere; }
+.expression-scroll { min-width: 0; max-width: 100%; }
+.header-buttons { order: 1; margin: 0 0 0 auto; gap: 0; }
+.header-buttons button { background: none; color: inherit; border: 0; padding: 8px; min-width: 36px; min-height: 36px; }
+.header-buttons button:active { opacity: .5; }
+.header-buttons button:disabled { color: #39a780; }
+.header-buttons svg { width: 19px; height: 19px; stroke: currentColor; stroke-width: 1.7; fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.pitch-group { display: flex; align-items: baseline; gap: 6px; }
+.pitch-entries { list-style: none; margin: 0; padding: 0; }
+.glossary-group { outline: none; }
+::highlight(hoshi-selection) { background: rgba(51,185,181,.42); }
+body { padding: 0 7px 12px; }
+hr { border: none; border-top: 1px solid #8885; }
+</style>
+</head>
+<body>
+<div id="entries-container"></div>
+<div class="overlay"><div class="overlay-close">×</div><div class="overlay-content"></div></div>
+<script nonce="sumizuri">
+(() => {
+    const port = window.webkit?.messageHandlers?.sumizuri || window.Sumizuri;
+    let token = '';
+    function send(action, value = '') {
+        port.postMessage(JSON.stringify({token, action, value: String(value)}));
+    }
+    window.addEventListener('error', () => send('error'));
+    window.addEventListener('unhandledrejection', () => send('error'));
+    // The vendored renderer expects WK message handlers. Keep that API local.
+    const webkit = {messageHandlers: new Proxy({}, {get: (_, name) => ({
+        postMessage(body) {
+            if (name === 'textSelected') send('lookup', body.text);
+            if (name === 'kanjiRedirect' || name === 'lookupRedirect') send('lookup', body);
+            if (name === 'dismissPopup') send('close');
+            if (name === 'tapOutside') send('clearChildren');
+            return Promise.resolve(name === "lookupRedirect" ? {count:0} : null);
+        }
+    })})};
+    /* HOSHI_SELECTION */
+    /* HOSHI_JS */
+    document.querySelector('.overlay-close').onclick = closeOverlay;
+    window.scanLength = 32;
+    window.scanNonJapaneseText = true;
+    window.deduplicatePitchAccents = true;
+    window.audioSources = [];
+    window.ankiEnabled = false;
+
+    // Only allow passive Yomitan markup. Never insert user strings as HTML.
+    const tags = new Set('span div p br ruby rt rp table thead tbody tfoot tr td th caption ol ul li img em strong b i small sub sup s u details summary code pre'.split(' '));
+    function clean(node) {
+        if (Array.isArray(node)) return node.map(clean);
+        if (!node || typeof node !== 'object') return node;
+        if (node.type === 'text') return String(node.text || '');
+        const out = {tag: tags.has(node.tag) ? node.tag : 'span'};
+        for (const key of ['type','title','lang','path','width','height','colSpan','rowSpan','description','sizeUnits','appearance']) {
+            if (['number','string'].includes(typeof node[key])) out[key] = node[key];
+        }
+        if (typeof node.href === 'string' && /^\?query=/.test(node.href)) out.href = node.href;
+        if (node.data) out.data = Object.fromEntries(Object.entries(node.data).filter(([k,v]) => /^[a-zA-Z0-9_-]+$/.test(k) && typeof v === 'string'));
+        if (node.style) out.style = Object.fromEntries(Object.entries(node.style).filter(([k,v]) =>
+            /^(fontStyle|fontWeight|fontSize|textDecorationLine|verticalAlign|textAlign|color|backgroundColor|marginLeft|marginRight|marginTop|marginBottom|listStyleType)$/.test(k)
+            && !/url|[;{}]/i.test(String(v))));
+        out.content = clean(node.content);
+        return out;
+    }
+    const icons = {
+        audio:'M3 9h4l5-4v14l-5-4H3z M16 8q4 4 0 8 M19 5q7 7 0 14',
+        save:'M6 4h12v17l-6-4-6 4z',
+        saved:'M4 12l5 5L20 6',
+        copy:'M9 8h11v13H9z M5 16H4V3h11v1',
+        renshuu:'M4 19V5h5a4 4 0 0 1 0 8H4m5 0 5 6 M15 9h7 M18.5 5.5v7',
+        anki:'M2 18L8 5l6 13 M4 14h8 M15 9h7 M18.5 5.5v7'
+    };
+    const header = createEntryHeader;
+    createEntryHeader = function(entry, index) {
+        const row = header(entry, index);
+        const buttons = row.querySelector('.header-buttons');
+        buttons.replaceChildren();
+        for (const [action, label] of Object.entries(entry.buttons)) {
+            const button = document.createElement('button');
+            button.title = label;
+            button.setAttribute('aria-label', label);
+            const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            icon.setAttribute('viewBox', '0 0 24 24');
+            const path = document.createElementNS(icon.namespaceURI, 'path');
+            path.setAttribute('d', icons[action]);
+            icon.appendChild(path);
+            button.appendChild(icon);
+            button.disabled = action === 'saved';
+            button.onclick = event => {
+                event.stopPropagation();
+                send(action, index);
+            };
+            buttons.appendChild(button);
+        }
+        return row;
+    };
+    window.sumizuriHighlight = length => {
+        if (!length) window.hoshiSelection.clearSelection();
+        else if (window.Highlight && CSS.highlights) window.hoshiSelection.highlightSelection(length);
+    };
+    window.sumizuriRender = data => {
+        token = data.token;
+        document.documentElement.classList.toggle('dark', data.dark);
+        document.documentElement.lang = data.language;
+        for (const el of [document.documentElement, document.body]) {
+            el.style.setProperty('--popup-scale', data.font / 15);
+            el.style.fontSize = data.font + 'px';
+        }
+        window.hoshiSelection.clearSelection();
+        window.sumizuriImage = (name, path) => data.media?.[name]?.[path] || "data:,";
+        window.lookupEntries = data.entries;
+        window.entryCount = data.entries.length;
+        for (const entry of data.entries) {
+            for (const g of entry.glossaries) g.content = JSON.stringify(clean(g.content));
+        }
+        document.getElementById('entries-container').replaceChildren();
+        window.scrollTo(0, 0);
+        window.renderPopup();
+        requestAnimationFrame(() => {
+            if (token === data.token) send(document.querySelector('.entry') ? 'rendered' : 'error');
+        });
+    };
+    send('ready');
+})();
+</script>
+</body>
+</html>

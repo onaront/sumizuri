@@ -32,6 +32,9 @@ internal class RecognitionQueue(
     mangaPath: Path? = null,
 ) {
     val provider = OcrProvider(effectiveOcr(config, privateMode), japanese, mangaPath)
+    private val fallbacks = mutableStateMapOf<String, MangaFallback>()
+    var visiblePage by mutableIntStateOf(0)
+    val fallback get() = pageAt(visiblePage)?.let { fallbacks[it] }
     val total get() = pages.size
     val results = mutableStateMapOf<String, List<Bubble>>()
     var failures by mutableIntStateOf(0)
@@ -98,6 +101,7 @@ internal class RecognitionQueue(
     }
 
     private fun display(names: List<String>, text: MappedText) {
+        fallbacks.clear()
         results.putAll(names.zip(text.pages))
         mapped = text
         pending = null
@@ -226,8 +230,9 @@ internal class RecognitionQueue(
                             val native = nativeOcr
                             if (engine == OcrEngine.Local && open == null && native == null) return@withLock
                             val slices = checkNotNull(pages.read(next))
+                            var reason: MangaFallback? = null
                             val blocks = try {
-                                provider.page(slices, { context.ensureActive() }) {
+                                provider.page(slices, { context.ensureActive() }, { reason = it }) {
                                     if (native != null) {
                                         native.page(slices, japanese) { context.ensureActive() }
                                     } else {
@@ -253,7 +258,8 @@ internal class RecognitionQueue(
                                 slices.release()
                             }
                             context.ensureActive()
-                            if (!privateMode && !provider.fallback) store.cachePages(mapOf(id to blocks))
+                            reason?.let { fallbacks[page] = it }
+                            if (!privateMode && reason == null) store.cachePages(mapOf(id to blocks))
                             results[page] = blocks
                         }
                     } catch (cancelled: CancellationException) {

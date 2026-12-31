@@ -24,15 +24,29 @@ internal actual fun openManga(folder: Path): MangaRuntime = autoreleasepool {
 private fun load(folder: Path, name: String): MLModel {
     val fs = FileSystem.SYSTEM
     val target = folder / "$name.mlmodelc"
-    val url = NSURL.fileURLWithPath(target.toString())
+    // The variable-length decoder runs on CPU, as in Nemu's device configuration.
+    val config = MLModelConfiguration()
+    if (name == MangaDecoder) config.computeUnits = MLComputeUnitsCPUOnly
+    fun read(url: NSURL): MLModel? {
+        MLModel.modelWithContentsOfURL(url, configuration = config, error = null)?.let { return it }
+        if (config.computeUnits == MLComputeUnitsCPUOnly) return null
+        config.computeUnits = MLComputeUnitsCPUOnly
+        return MLModel.modelWithContentsOfURL(url, configuration = config, error = null)
+    }
+    val url = NSURL.fileURLWithPath(target.toString(), isDirectory = true)
     if (fs.exists(target)) {
-        MLModel.modelWithContentsOfURL(url, error = null)?.let { return it }
+        read(url)?.let { return it }
         fs.deleteRecursively(target)
     }
     val source = NSURL.fileURLWithPath((folder / "$name.mlpackage").toString())
     val compiled = checkNotNull(MLModel.compileModelAtURL(source, error = null))
-    fs.atomicMove(checkNotNull(compiled.path).toPath(), target)
-    return checkNotNull(MLModel.modelWithContentsOfURL(url, error = null))
+    try {
+        fs.atomicMove(checkNotNull(compiled.path).toPath(), target)
+    } catch (error: okio.IOException) {
+        // A failed cache move should not prevent using the compiled model.
+        return read(compiled) ?: read(url) ?: throw error
+    }
+    return checkNotNull(read(url))
 }
 
 // Core ML transfer(to:) needs iOS 18. Convert the model's half-precision
@@ -70,7 +84,9 @@ private fun MLMultiArray.readFloats(count: Int): FloatArray {
         }
         span *= dims[i].intValue
     }
-    check(span == count && dataType == MLMultiArrayDataTypeFloat16)
+    if (span != count || dataType != MLMultiArrayDataTypeFloat16) {
+        return FloatArray(count) { objectAtIndexedSubscript(it.toLong()).floatValue }
+    }
     val raw = ShortArray(count)
     raw.usePinned { memcpy(it.addressOf(0), checkNotNull(dataPointer), (count * 2).toULong()) }
     return FloatArray(count) { mangaFloat(raw[it]) }

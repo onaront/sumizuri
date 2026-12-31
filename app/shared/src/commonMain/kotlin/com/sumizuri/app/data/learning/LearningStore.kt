@@ -20,6 +20,7 @@ class LearningStore(private val path: String) {
     internal suspend fun <T> access(action: suspend SQLiteConnection.() -> T): T = withContext(Dispatchers.IO) {
         lock.withLock {
             BundledSQLiteDriver().open(path).use { db ->
+                db.execSQL("CREATE TABLE IF NOT EXISTS renshuu_words (cache TEXT PRIMARY KEY, body TEXT NOT NULL)")
                 db.execSQL("CREATE TABLE IF NOT EXISTS preferences (id INTEGER PRIMARY KEY, body TEXT NOT NULL)")
                 db.execSQL(
                     "CREATE TABLE IF NOT EXISTS books (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT UNIQUE, revision TEXT, total INTEGER)",
@@ -115,7 +116,36 @@ class LearningStore(private val path: String) {
     }
 
     suspend fun change(edit: (LearningSettings) -> LearningSettings) = access {
-        save(edit(preferences()))
+        val before = preferences()
+        val next = edit(before)
+        val active = next.profiles.mapNotNull { it.renshuu?.cache }.toSet()
+        for (key in before.profiles.mapNotNull { it.renshuu?.cache }) {
+            if (key.isNotEmpty() && key !in active) {
+                prepare("DELETE FROM renshuu_words WHERE cache=?").use {
+                    it.bindText(1, key)
+                    it.step()
+                }
+            }
+        }
+        save(next)
+        snapshot()
+    }
+
+    // A cancelled or partial refresh never replaces a working offline copy.
+    internal suspend fun saveRenshuu(account: RenshuuAccount, words: Map<String, Int>) = access {
+        val settings = preferences()
+        check(settings.profile.renshuu == account)
+        val key = account.cache.ifEmpty {
+            kotlin.uuid.Uuid
+                .random()
+                .toString()
+        }
+        prepare("INSERT OR REPLACE INTO renshuu_words VALUES(?,?)").use {
+            it.bindText(1, key)
+            it.bindText(2, json.encodeToString(words))
+            it.step()
+        }
+        save(settings.edit { it.copy(renshuu = account.copy(cache = key, count = words.size)) })
         snapshot()
     }
 

@@ -1,6 +1,5 @@
 package com.sumizuri.app.feature.learning
 
-import androidx.compose.runtime.*
 import androidx.compose.ui.geometry.Rect
 import com.sumizuri.app.data.learning.*
 import com.sumizuri.app.data.learning.network.RemoteOcr
@@ -48,28 +47,32 @@ internal suspend fun chooseOcr(
     }
 }
 
+internal enum class MangaFallback { Empty, Load, Scan }
+
 internal class OcrProvider(val config: OcrConfig, private val japanese: Boolean, private val folder: Path? = null) :
     AutoCloseable {
     private val mangaLock = Mutex()
     private var runtime: MangaRuntime? = null
-    private var unavailable = false
-    var fallback by mutableStateOf(false)
-        private set
-
-    private suspend fun onDevice(slices: PageSlices, area: Rect?, local: suspend () -> List<Bubble>): List<Bubble> {
-        if (config.engine == OcrEngine.Manga && !unavailable) {
+    private suspend fun onDevice(
+        slices: PageSlices,
+        area: Rect?,
+        report: (MangaFallback) -> Unit = {},
+        local: suspend () -> List<Bubble>,
+    ): List<Bubble> {
+        if (config.engine == OcrEngine.Manga) {
+            var failure = MangaFallback.Load
             try {
                 val result = mangaLock.withLock {
                     val model = runtime ?: openManga(checkNotNull(folder)).also { runtime = it }
+                    failure = MangaFallback.Scan
                     model.mangaPage(slices, area)
                 }
-                if (area == null) fallback = result.isEmpty()
                 if (result.isNotEmpty()) return result
+                report(MangaFallback.Empty)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                unavailable = true
-                fallback = true
+                report(failure)
             }
         }
         return local()
@@ -103,7 +106,12 @@ internal class OcrProvider(val config: OcrConfig, private val japanese: Boolean,
         { onDevice(slices, rect) { checkNotNull(nativeOcr).recognize(captureArea(rect, slices), japanese) } },
     )
 
-    suspend fun page(slices: PageSlices, check: () -> Unit, local: suspend () -> List<Bubble>) = chooseOcr(
+    suspend fun page(
+        slices: PageSlices,
+        check: () -> Unit,
+        report: (MangaFallback) -> Unit,
+        local: suspend () -> List<Bubble>,
+    ) = chooseOcr(
         config.engine,
         { scanStrips(slices, check) { lens(it, slices) } },
         {
@@ -113,7 +121,7 @@ internal class OcrProvider(val config: OcrConfig, private val japanese: Boolean,
                 hayai(Rect(box.left, box.top, box.right, box.bottom), slices)
             }
         },
-        { onDevice(slices, null, local) },
+        { onDevice(slices, null, report, local) },
     )
 
     override fun close() {
