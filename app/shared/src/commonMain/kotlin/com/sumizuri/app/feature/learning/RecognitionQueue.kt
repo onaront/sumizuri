@@ -29,8 +29,9 @@ internal class RecognitionQueue(
     config: OcrConfig = OcrConfig(),
     private val archive: Path? = null,
     private val request: VolumeRequest? = null,
+    mangaPath: Path? = null,
 ) {
-    val provider = OcrProvider(effectiveOcr(config, privateMode), japanese)
+    val provider = OcrProvider(effectiveOcr(config, privateMode), japanese, mangaPath)
     val total get() = pages.size
     val results = mutableStateMapOf<String, List<Bubble>>()
     var failures by mutableIntStateOf(0)
@@ -252,7 +253,7 @@ internal class RecognitionQueue(
                                 slices.release()
                             }
                             context.ensureActive()
-                            if (!privateMode) store.cachePages(mapOf(id to blocks))
+                            if (!privateMode && !provider.fallback) store.cachePages(mapOf(id to blocks))
                             results[page] = blocks
                         }
                     } catch (cancelled: CancellationException) {

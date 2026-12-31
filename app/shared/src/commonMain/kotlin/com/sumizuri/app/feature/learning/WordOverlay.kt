@@ -16,9 +16,21 @@ internal class WordOverlay(val block: Bubble) {
     } ?: listOf(block.text.length)
     private val offsets = lines.runningFold(0) { offset, length -> offset + length + if (block.vertical) 0 else 1 }
 
+    private val frames = block.frames.takeIf { it.size == lines.size }?.map {
+        Rect(
+            it.left,
+            it.top,
+            it.right,
+            it.bottom,
+        )
+    }
     private val measured = mutableMapOf<Int, FloatArray?>()
 
     private fun lineBox(box: Rect, i: Int, from: Float, to: Float): Rect {
+        frames?.get(i)?.let {
+            val cell = if (block.vertical) Rect(0f, from, 1f, to) else Rect(from, 0f, to, 1f)
+            return cell.inPicture(it.inPicture(box))
+        }
         val a = i.toFloat() / lines.size
         val b = (i + 1f) / lines.size
         val cell = if (block.vertical) Rect(1f - b, from, 1f - a, to) else Rect(from, a, to, b)
@@ -28,14 +40,23 @@ internal class WordOverlay(val block: Bubble) {
     fun letter(box: Rect, point: Offset, pixels: PagePixels? = null): Int? {
         val x = (point.x - box.left) / box.width
         val y = (point.y - box.top) / box.height
-        val line = (((if (block.vertical) 1f - x else y) * lines.size).toInt()).coerceIn(lines.indices)
+        val line =
+            frames?.indexOfFirst { it.contains(Offset(x, y)) }
+                ?: (((if (block.vertical) 1f - x else y) * lines.size).toInt()).coerceIn(lines.indices)
+        if (line < 0) return null
         if (pixels != null && line !in measured) {
             val image = Rect(0f, 0f, pixels.width.toFloat(), pixels.height.toFloat())
             val bounds = lineBox(block.bounds(image), line, 0f, 1f)
             val text = block.text.substring(offsets[line], offsets[line] + lines[line])
             measured[line] = pixels.lineEdges(bounds, text, block.vertical)
         }
-        val position = if (block.vertical) y else x
+        val bounds = lineBox(box, line, 0f, 1f)
+        val position = if (block.vertical) {
+            (point.y - bounds.top) / bounds.height
+        } else {
+            (point.x - bounds.left) /
+                bounds.width
+        }
         val index = measured[line]?.indexOfLast { it <= position } ?: (position * lines[line]).toInt()
         val cell = index.coerceIn(0, lines[line] - 1)
         val at = offsets[line] + cell

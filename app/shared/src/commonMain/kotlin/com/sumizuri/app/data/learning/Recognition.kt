@@ -6,6 +6,10 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okio.ByteString.Companion.encodeUtf8
 
+// Within the enclosing bubble, in reading order.
+@Serializable
+internal data class LineFrame(val left: Float, val top: Float, val right: Float, val bottom: Float)
+
 // Fractions of the displayed image, independent of device scale and zoom.
 @Serializable
 internal data class Bubble(
@@ -16,6 +20,7 @@ internal data class Bubble(
     val text: String,
     val vertical: Boolean,
     val lineLengths: List<Int> = emptyList(),
+    val frames: List<LineFrame> = emptyList(),
 ) {
     init {
         require(left in 0f..1f && right in 0f..1f && left < right)

@@ -35,7 +35,12 @@ sealed interface ModelState {
 }
 
 // Keeps a pack of models on the device once the person asks for them, and takes them away again. Several packs may share a folder.
-class ModelStore(val pack: ModelPack, val folder: Path, private val scope: CoroutineScope) {
+class ModelStore(
+    val pack: ModelPack,
+    val folder: Path,
+    private val scope: CoroutineScope,
+    private val dedicatedFolder: Boolean = false,
+) {
     private val files = FileSystem.SYSTEM
 
     private val mutableState = MutableStateFlow<ModelState>(ModelState.Missing)
@@ -43,7 +48,7 @@ class ModelStore(val pack: ModelPack, val folder: Path, private val scope: Corou
     private var fetching: Job? = null
 
     init {
-        if (CanRunModels) {
+        if (CanRunModels || dedicatedFolder) {
             scope.launch(Dispatchers.IO) {
                 if (pack.files.all(::here)) mutableState.value = ModelState.Ready
             }
@@ -92,7 +97,11 @@ class ModelStore(val pack: ModelPack, val folder: Path, private val scope: Corou
                     files.delete(folder / file.name, mustExist = false)
                     files.delete(partOf(file), mustExist = false)
                 }
-                if (files.listOrNull(folder)?.isEmpty() == true) files.delete(folder)
+                if (dedicatedFolder) {
+                    files.deleteRecursively(folder)
+                } else if (files.listOrNull(folder)?.isEmpty() == true) {
+                    files.delete(folder)
+                }
             }.onFailure { AppLog.warn(Tag, "the models could not be removed, ${it.message}") }
             mutableState.value = ModelState.Missing
         }
@@ -120,6 +129,7 @@ class ModelStore(val pack: ModelPack, val folder: Path, private val scope: Corou
 
     private suspend fun fetchOne(http: HttpClient, file: ModelFile, before: Long) {
         val part = partOf(file)
+        if (dedicatedFolder) files.createDirectories(checkNotNull(part.parent))
         try {
             http.prepareGet(file.address).execute { response ->
                 if (!response.status.isSuccess()) error("${file.name} answered ${response.status.value}")

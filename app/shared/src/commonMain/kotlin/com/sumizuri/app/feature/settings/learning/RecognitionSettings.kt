@@ -22,8 +22,32 @@ internal fun RecognitionSettings(settings: LearningSettings, model: LearningView
     SwitchSetting(Res.string.ocr_outlines, settings.profile.showOutlines, { on ->
         model.edit { it.copy(showOutlines = on) }
     }, enabled = !model.busy)
-    MokuroServer(settings, model)
     val engine = settings.profile.ocr.engine
+    val manga = LocalAppContainer.current.mangaModels
+    if (manga != null) {
+        val state by manga.state.collectAsState()
+        if (engine == OcrEngine.Manga) Text(stringResource(Res.string.manga_ocr_hint))
+        when (val current = state) {
+            ModelState.Ready -> TextButton(manga::remove) {
+                Text(stringResource(Res.string.manga_ocr_remove))
+            }
+
+            is ModelState.Fetching -> TextButton(manga::stop) {
+                Text(
+                    stringResource(Res.string.cancel) + " · " + byteSizeText(current.done) + " / " +
+                        byteSizeText(manga.pack.size),
+                )
+            }
+
+            else -> if (engine == OcrEngine.Manga) {
+                if (current == ModelState.Failed) Text(stringResource(Res.string.manga_ocr_failed))
+                TextButton(manga::fetch) {
+                    Text(stringResource(Res.string.manga_ocr_download) + " · " + byteSizeText(manga.left))
+                }
+            }
+        }
+    }
+    MokuroServer(settings, model)
     if (CanRunModels && engine != OcrEngine.Mokuro && engine != OcrEngine.Lens) {
         val models = LocalAppContainer.current.pageModels
         val state by models.state.collectAsState()

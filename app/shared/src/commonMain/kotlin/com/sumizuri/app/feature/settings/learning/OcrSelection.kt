@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import com.sumizuri.app.data.learning.*
 import com.sumizuri.app.data.learning.network.hayaiUrl
 import com.sumizuri.app.data.learning.network.sealOcrKey
+import com.sumizuri.app.data.translate.models.mangaFolder
 import com.sumizuri.app.feature.learning.nativeOcr
 import com.sumizuri.app.shared.resources.*
 import com.sumizuri.app.ui.kit.input.AppTextField
@@ -24,6 +25,7 @@ private fun engineName(engine: OcrEngine): String = stringResource(
         OcrEngine.Lens -> Res.string.ocr_lens
         OcrEngine.Hayai -> Res.string.ocr_hayai
         OcrEngine.Mokuro -> Res.string.ocr_mokuro
+        OcrEngine.Manga -> Res.string.manga_ocr
     },
 )
 
@@ -31,10 +33,12 @@ private fun engineName(engine: OcrEngine): String = stringResource(
 internal fun OcrSelection(profile: LearningProfile, model: LearningViewModel) {
     val config = profile.ocr
     var pending by remember(profile.name, config) { mutableStateOf<OcrEngine?>(null) }
-    ChoiceSetting(Res.string.ocr_engine, OcrEngine.entries, config.engine, { engineName(it) }) { engine ->
+    val engines = OcrEngine.entries.filter { it != OcrEngine.Manga || mangaFolder != null }
+    val selectedEngine = config.engine.takeIf { it in engines } ?: OcrEngine.Local
+    ChoiceSetting(Res.string.ocr_engine, engines, selectedEngine, { engineName(it) }) { engine ->
         if (!model.busy) {
             when (engine) {
-                OcrEngine.Local, OcrEngine.Mokuro -> model.edit { it.copy(ocr = OcrConfig(engine)) }
+                OcrEngine.Local, OcrEngine.Mokuro, OcrEngine.Manga -> model.edit { it.copy(ocr = OcrConfig(engine)) }
                 else -> pending = engine
             }
         }

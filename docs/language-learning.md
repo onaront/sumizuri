@@ -59,6 +59,16 @@ If recognition misses a line, show the reader controls and tap **Scan area**. Ta
 
 The reader controls show scan status. Open **Pages** in reader settings for chapter progress, pause and resume, or a matching Mokuro file. If you want to scan a chapter again, clear the generated OCR cache in Language learning settings before reopening it.
 
+## On-device Manga OCR for iOS 17 and later
+
+1. In **Settings → Language learning → OCR engine**, choose **Manga OCR (on device)** and tap **Download Manga OCR models**. The download is about 126 MiB. Leave extra space for the compiled models. You can cancel the download and retry later. Completed files are reused.
+2. Reopen the chapter after the download. The first scan compiles the models on the device. If you have saved Mokuro data, it still takes priority. To compare engines, use a page without imported text.
+3. The detector finds text regions on the page. The recognizer reads each crop as Japanese. For a missed region, **Scan area** sends the selected crop straight to the recognizer on the device. Select a close crop containing text because this model can guess a transcription even on a blank image.
+
+The download uses [Nemu’s Core ML models](https://huggingface.co/nemu-pm/nemu-ocr-coreml/tree/691285cc539f4662f785540efcc9a62d51a1095c) from Hugging Face. This pack combines the [ogkalu comic text detector](https://huggingface.co/ogkalu/comic-text-and-bubble-detector) with [Manga OCR](https://github.com/kha-white/manga-ocr) by Maciej Budyś. The pinned files include the [license and attribution notice](https://huggingface.co/nemu-pm/nemu-ocr-coreml/blob/691285cc539f4662f785540efcc9a62d51a1095c/NOTICE). The app checks each file’s size and SHA-256 before installation. The models are shared across profiles. **Remove Manga OCR models** deletes the pack and compiled copies. iOS can also reclaim this cache. Apple Vision remains available on older systems and runs if the pack is missing, a scan fails or the model finds no text.
+
+The reader uses the same boundaries for tapping and highlighting. It looks for gaps in the printed text and falls back to equal spacing where boundaries are unclear. Short columns, overlapping artwork, and uneven text can still throw off the estimate.
+
 ## Reading with Mokuro
 
 Select **Mokuro only** to read precomputed text without running OCR. Turn off border cropping so the boxes line up. Use a .mokuro file of up to 16 MiB and 10,000 pages in the same reading order as your images. The reader checks page counts, so verify the edition and page order yourself.
@@ -79,6 +89,7 @@ Open **Settings → Language learning → OCR engine**. Each learning profile ha
 | Automatic · Lens first | Google Lens, then local recognition when Lens fails or returns no text | Page images and manual selections go to Google |
 | Google Lens | Google Lens without local fallback | Page images and manual selections go to Google |
 | Hayai OCR | The local engine finds text regions. Your server reads each crop. Use manual selection when detection misses a region. | Text crops and manual selections go to your server |
+| Manga OCR (on device) | Optional Japanese manga models on iOS 17 and later, with Apple Vision fallback | Model download only, no page images |
 | Mokuro only | Reads matching imported data. Open reader settings → Pages to import it. | Optional server lookup sends series and volume names |
 
 Lens uses an unofficial protocol and requires a key authorized for the Lens endpoint. A generic Google Cloud Vision key is not sufficient. Automatic uses the same credential. On desktop and Android, download the local models for fallback or automatic Hayai crop detection.

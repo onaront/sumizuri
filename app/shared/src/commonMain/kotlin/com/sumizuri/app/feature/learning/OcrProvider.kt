@@ -1,12 +1,20 @@
 package com.sumizuri.app.feature.learning
 
+import androidx.compose.runtime.*
 import androidx.compose.ui.geometry.Rect
 import com.sumizuri.app.data.learning.*
 import com.sumizuri.app.data.learning.network.RemoteOcr
+import com.sumizuri.app.data.translate.models.MangaRuntime
+import com.sumizuri.app.data.translate.models.openManga
 import com.sumizuri.app.feature.reader.translate.page.points.PageSlices
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import okio.Path
 
-internal fun effectiveOcr(config: OcrConfig, incognito: Boolean): OcrConfig = if (config.engine == OcrEngine.Mokuro) {
+internal fun effectiveOcr(config: OcrConfig, incognito: Boolean): OcrConfig = if (config.engine == OcrEngine.Mokuro ||
+    config.engine == OcrEngine.Manga
+) {
     config
 } else if (incognito || !config.uploadAllowed) {
     OcrConfig()
@@ -22,7 +30,7 @@ internal suspend fun chooseOcr(
 ): List<Bubble> = when (engine) {
     OcrEngine.Mokuro -> emptyList()
 
-    OcrEngine.Local -> local()
+    OcrEngine.Local, OcrEngine.Manga -> local()
 
     OcrEngine.Hayai -> hayai()
 
@@ -40,7 +48,33 @@ internal suspend fun chooseOcr(
     }
 }
 
-internal class OcrProvider(val config: OcrConfig, private val japanese: Boolean) : AutoCloseable {
+internal class OcrProvider(val config: OcrConfig, private val japanese: Boolean, private val folder: Path? = null) :
+    AutoCloseable {
+    private val mangaLock = Mutex()
+    private var runtime: MangaRuntime? = null
+    private var unavailable = false
+    var fallback by mutableStateOf(false)
+        private set
+
+    private suspend fun onDevice(slices: PageSlices, area: Rect?, local: suspend () -> List<Bubble>): List<Bubble> {
+        if (config.engine == OcrEngine.Manga && !unavailable) {
+            try {
+                val result = mangaLock.withLock {
+                    val model = runtime ?: openManga(checkNotNull(folder)).also { runtime = it }
+                    model.mangaPage(slices, area)
+                }
+                if (area == null) fallback = result.isEmpty()
+                if (result.isNotEmpty()) return result
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                unavailable = true
+                fallback = true
+            }
+        }
+        return local()
+    }
+
     private val remote = lazy { RemoteOcr(config) }
     val manual get() = config.engine != OcrEngine.Mokuro && (config.engine != OcrEngine.Local || nativeOcr != null)
 
@@ -66,7 +100,7 @@ internal class OcrProvider(val config: OcrConfig, private val japanese: Boolean)
         config.engine,
         { lens(rect, slices) },
         { listOfNotNull(hayai(rect, slices)) },
-        { checkNotNull(nativeOcr).recognize(captureArea(rect, slices), japanese) },
+        { onDevice(slices, rect) { checkNotNull(nativeOcr).recognize(captureArea(rect, slices), japanese) } },
     )
 
     suspend fun page(slices: PageSlices, check: () -> Unit, local: suspend () -> List<Bubble>) = chooseOcr(
@@ -79,10 +113,11 @@ internal class OcrProvider(val config: OcrConfig, private val japanese: Boolean)
                 hayai(Rect(box.left, box.top, box.right, box.bottom), slices)
             }
         },
-        local,
+        { onDevice(slices, null, local) },
     )
 
     override fun close() {
+        runtime = null
         if (remote.isInitialized()) remote.value.close()
     }
 }

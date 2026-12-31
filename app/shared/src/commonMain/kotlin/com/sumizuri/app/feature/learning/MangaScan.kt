@@ -5,6 +5,8 @@ import androidx.compose.runtime.*
 import coil3.compose.LocalPlatformContext
 import com.sumizuri.app.core.quietly
 import com.sumizuri.app.data.LocalAppContainer
+import com.sumizuri.app.data.learning.OcrConfig
+import com.sumizuri.app.data.learning.OcrEngine
 import com.sumizuri.app.data.learning.network.*
 import com.sumizuri.app.data.local.*
 import com.sumizuri.app.data.model.Kind
@@ -38,7 +40,10 @@ internal fun rememberScan(state: ReaderState, page: Int, study: Study?, translat
     val chapter = segment?.chapterId ?: state.chapterId
     val crop = state.settings.cropBorders && state.mode != ReaderMode.Continuous
     val request = volumeRequest(study.profile.mokuroServer, state.sourceName, segment?.sourceUrl.orEmpty())
-    val queue = remember(pages, study, chapter, state.settings.incognito, crop, request, state.sourceId) {
+    val wantsManga = study.profile.ocr.engine == OcrEngine.Manga
+    val manga = if (wantsManga) LocalAppContainer.current.mangaModels else null
+    val readyManga = manga?.state?.collectAsState()?.value == ModelState.Ready
+    val queue = remember(pages, study, chapter, state.settings.incognito, crop, request, state.sourceId, readyManga) {
         val archive = if (state.sourceId == LocalSources.MangaId) {
             (localPictureOf(state.pages[start].imageUrl.orEmpty()) as? LocalPicture.Entry)?.archive?.toPath()
         } else {
@@ -52,9 +57,10 @@ internal fun rememberScan(state: ReaderState, page: Int, study: Study?, translat
             state.settings.incognito,
             crop,
             study.profile.language == "ja",
-            study.profile.ocr,
+            if (wantsManga && !readyManga) OcrConfig() else study.profile.ocr,
             archive,
             request,
+            manga?.folder,
         )
     }
     DisposableEffect(queue) { onDispose { queue.provider.close() } }
@@ -97,6 +103,14 @@ internal fun ScanControls() {
                 }
             }
         }
+    }
+    val wantsManga = LocalStudy.current
+        ?.profile
+        ?.ocr
+        ?.engine == OcrEngine.Manga
+    val missing = wantsManga && queue.provider.config.engine != OcrEngine.Manga
+    if (queue.mapped == null && (queue.provider.fallback || missing)) {
+        Text(stringResource(Res.string.manga_ocr_fallback))
     }
     Text(stringResource(Res.string.learn_scan_count, queue.results.size, queue.total, queue.failures))
     if (LocalStudy.current?.profile?.manualScan != true) {

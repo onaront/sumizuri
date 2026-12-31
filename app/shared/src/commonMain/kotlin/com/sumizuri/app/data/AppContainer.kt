@@ -84,6 +84,8 @@ import com.sumizuri.app.data.tracker.TrackerSync
 import com.sumizuri.app.data.tracker.TrackerUse
 import com.sumizuri.app.data.tracker.Trackers
 import com.sumizuri.app.data.translate.models.ModelStore
+import com.sumizuri.app.data.translate.models.mangaFolder
+import com.sumizuri.app.data.translate.models.mangaPack
 import com.sumizuri.app.data.translate.models.modelFolder
 import com.sumizuri.app.data.translate.page.PageModels
 import com.sumizuri.app.feature.title.chapter.ChapterPictures
@@ -207,6 +209,11 @@ class AppContainer(
 
     // The models that read the words on manga pages, fetched only once the person asks for them.
     val pageModels = ModelStore(PageModels.pack, modelFolder(databasePath), work)
+    internal val mangaModels by lazy {
+        mangaFolder?.let {
+            ModelStore(mangaPack, it, work, dedicatedFolder = true)
+        }
+    }
     val categories = CategoryRepository(database)
     val rules = RuleRepository(database, library, categories)
     val lists = ListRepository(database)

@@ -4788,4 +4788,10 @@
     <string name="mokuro_enable">Save and enable server lookup</string>
     <string name="mokuro_enabled">Lookup enabled at %1$s</string>
     <string name="mokuro_disable">Disable server lookup</string>
+    <string name="manga_ocr">Manga OCR (on device)</string>
+    <string name="manga_ocr_hint">Japanese manga recognition with Core ML. The optional download from Hugging Face includes Nemu’s conversion of Manga OCR and the ogkalu comic text detector. Images stay on this device. Apple Vision is used until the models are ready. The first scan can take longer.</string>
+    <string name="manga_ocr_remove">Remove Manga OCR models</string>
+    <string name="manga_ocr_download">Download Manga OCR models</string>
+    <string name="manga_ocr_failed">Download failed. Check your connection and available space, then retry.</string>
+    <string name="manga_ocr_fallback">Manga OCR unavailable. Using on-device recognition.</string>
 </resources>

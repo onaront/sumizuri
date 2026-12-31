@@ -2,7 +2,7 @@ package com.sumizuri.app.data.learning
 
 import kotlinx.serialization.Serializable
 
-enum class OcrEngine { Local, Automatic, Lens, Hayai, Mokuro }
+enum class OcrEngine { Local, Automatic, Lens, Hayai, Mokuro, Manga }
 
 @Serializable
 data class OcrConfig(
