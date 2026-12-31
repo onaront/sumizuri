@@ -4746,6 +4746,9 @@
     <string name="player_set_pass_fillers">Pass over fillers</string>
     <string name="player_set_pass_fillers_hint">Only when the next episode starts by itself</string>
     <string name="player_set_skip_recaps">Skip recaps too</string>
+    <string name="tv_find_skips">Find openings and endings</string>
+    <string name="tv_auto_skip">Skip openings and endings by itself</string>
+    <string name="tv_countdown">Count down to the next episode</string>
     <string name="player_set_brightness">Swipe for brightness</string>
     <string name="player_set_brightness_hint">Drag up and down on the left half of the screen</string>
     <string name="player_set_seek_pictures">Pictures on the seek bar</string>
@@ -4770,6 +4773,12 @@
     <string name="upcoming_episode">Episode %1$d, %2$s</string>
     <string name="update_air_dates">Air dates for anime</string>
     <string name="update_air_dates_hint">The calendar shows the days AniList lists. Names of your anime are sent to it.</string>
+    <string name="update_air_notify">Tell me when an episode airs</string>
+    <string name="update_air_notify_hint">At the hour AniList lists. Sources often add it a little later.</string>
+    <string name="notice_channel_air">Episodes that air</string>
+    <string name="notice_air_episode">Episode %1$d aired. Sources often add it a little later.</string>
+    <string name="notice_air_hidden">A new episode aired</string>
+    <string name="notice_air_later">Sources often add it a little later.</string>
     <string name="busy_casting">Playing on a TV</string>
     <string name="player_cast">Play on a TV</string>
     <string name="player_cast_on">Playing on %1$s</string>

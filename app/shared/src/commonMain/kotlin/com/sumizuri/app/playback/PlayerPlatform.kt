@@ -19,9 +19,6 @@ expect val touchPlayer: Boolean
 // Whether the player can play louder than the video is, and bring loud and quiet parts together.
 expect val loudPlayer: Boolean
 
-// True where the player takes a playlist kept on the device with its key written in. The player of the iPhone asks keys only of the site.
-expect val keyedPlaylists: Boolean
-
 // True where the player reads DASH streams by itself and can keep to one height of them. The player of a computer may be one of the system that was built without DASH.
 expect val dashInside: Boolean
 
@@ -37,7 +34,13 @@ class FullscreenControl(val active: Boolean, val toggle: () -> Unit)
 val LocalFullscreen = staticCompositionLocalOf<FullscreenControl?> { null }
 
 // The small floating player: picture in picture on a phone, and a small window that stays over the others on a computer. The player asks for it with the shape of its picture, the width over the height.
-class MiniPlayerControl(val active: Boolean, val enter: (aspect: Float) -> Unit, val exit: () -> Unit)
+class MiniPlayerControl(
+    val active: Boolean,
+    val enter: (aspect: Float) -> Unit,
+    val exit: () -> Unit,
+    // Whether the page of the player stays as it is while the small window floats over it, with its controls, as on an iPhone.
+    val pageStays: Boolean = false,
+)
 
 val LocalMiniPlayer = staticCompositionLocalOf<MiniPlayerControl?> { null }
 

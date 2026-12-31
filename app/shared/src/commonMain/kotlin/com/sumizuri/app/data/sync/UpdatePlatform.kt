@@ -1,7 +1,11 @@
 package com.sumizuri.app.data.sync
 
 import androidx.compose.runtime.Composable
+import com.sumizuri.app.data.anilist.AirNotice
 import com.sumizuri.app.shared.resources.Res
+import com.sumizuri.app.shared.resources.notice_air_episode
+import com.sumizuri.app.shared.resources.notice_air_hidden
+import com.sumizuri.app.shared.resources.notice_air_later
 import com.sumizuri.app.shared.resources.notice_more
 import com.sumizuri.app.shared.resources.notice_new_chapters
 import com.sumizuri.app.shared.resources.notice_new_line
@@ -22,7 +26,10 @@ expect object UpdatePlatform {
     // Tells the person about new chapters a check found, only with how many there are when the names are to be hidden. Nothing is shown when there are none.
     suspend fun showNews(news: List<ChapterNews>, hideNames: Boolean)
 
-    // Takes away the notices about new chapters, as when another profile opens.
+    // Asks the system to tell of these episodes at the hour each airs, in place of the ones asked for before.
+    fun planAirs(coming: List<AirNotice>)
+
+    // Takes away the notices about new chapters and the planned ones, as when another profile opens.
     fun clearNews()
 }
 
@@ -45,4 +52,11 @@ internal suspend fun newsWords(
     val shown = news.take(lines).map { getString(Res.string.notice_new_line, it.name, it.added) }
     val more = if (news.size > lines) listOf(getString(Res.string.notice_more, news.size - lines)) else emptyList()
     return head to shown + more
+}
+
+// The words of a notice about an episode that airs now: the show, and which episode, or neither with the name hidden.
+internal suspend fun airWords(notice: AirNotice): Pair<String, String> = if (notice.name.isEmpty()) {
+    getString(Res.string.notice_air_hidden) to getString(Res.string.notice_air_later)
+} else {
+    notice.name to getString(Res.string.notice_air_episode, notice.episode)
 }

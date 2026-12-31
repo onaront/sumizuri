@@ -198,6 +198,7 @@ internal fun EpisodeGridCell(
                 tall,
             )
             if (selecting) PickMark(selected, Modifier.align(Alignment.TopStart).padding(5.dp).size(20.dp))
+            chapter.mark?.let { FillerPill(it, Modifier.align(Alignment.BottomEnd).padding(6.dp), over = true) }
         }
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f).padding(horizontal = 2.dp)) {

@@ -7,6 +7,7 @@ import com.sumizuri.app.data.account.LibrarySyncer
 import com.sumizuri.app.data.account.SyncApply
 import com.sumizuri.app.data.account.TitleFromServer
 import com.sumizuri.app.data.anilist.AirDates
+import com.sumizuri.app.data.anilist.AirNotices
 import com.sumizuri.app.data.anilist.AniListLookup
 import com.sumizuri.app.data.anilist.FillerMarks
 import com.sumizuri.app.data.anilist.ShowNumbers
@@ -234,6 +235,7 @@ class AppContainer(
         // A token that ends soon is renewed by its tracker before it is used.
         .also { trackers -> trackerAccounts.renewer = trackers::renew }
     val sync = TitleSync(library, sources, manager, settings, carry, autoDownloads, rules)
+    val airNotices = AirNotices(airDates, library, settings, sync::toTell)
     val updates = SourceUpdates(sources, repos, manager.repos, settings, jarSwitch)
     val focus = CoverFocusRepository(database)
     val showChoices = ShowChoicesRepository(database)

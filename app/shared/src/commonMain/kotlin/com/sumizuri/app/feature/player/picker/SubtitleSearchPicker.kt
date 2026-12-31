@@ -112,7 +112,7 @@ internal fun SubtitleSearchPicker(state: SessionState, calls: PickerCalls) {
 }
 
 // Asks the service, and gives the words for what went wrong, or what the asking itself has to say.
-private suspend fun trying(ask: suspend () -> StringResource?): StringResource? = try {
+internal suspend fun trying(ask: suspend () -> StringResource?): StringResource? = try {
     ask()
 } catch (error: CancellationException) {
     throw error

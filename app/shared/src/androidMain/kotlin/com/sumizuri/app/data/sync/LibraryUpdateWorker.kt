@@ -63,6 +63,10 @@ class LibraryUpdateWorker(context: Context, params: WorkerParameters) : Coroutin
         val sync = container.sync
         // The backup the app makes by itself comes along with this check while the app is closed, when it is due.
         container.autoBackups.runIfDue()
+        // The days of new episodes are looked up again here too, so their notices go on while the app stays closed.
+        if (container.airNotices.on()) {
+            UpdatePlatform.planAirs(container.airNotices.coming(container.lock.hidesNames, fresh = true))
+        }
         // A check the app runs right now, or one that ran a short while ago, is not done again. One asked for by hand runs unless another is running.
         val now = inputData.getBoolean(NowKey, false)
         if (now && sync.progress.value != null) {

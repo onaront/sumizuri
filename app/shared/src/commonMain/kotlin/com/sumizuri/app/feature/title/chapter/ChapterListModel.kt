@@ -60,6 +60,7 @@ internal fun rememberChapterListModel(state: TitleState, open: String? = null): 
                 else -> state.shown
             }
         }
+    val marked = withFillers(state, shown)
     // Parts shown as one season may each start again at one, which is not a gap.
     val gaps =
         remember(shown, state.grid, openSeason) {
@@ -68,8 +69,8 @@ internal fun rememberChapterListModel(state: TitleState, open: String? = null): 
     val missing = remember(chapters) { missingNumbers(chapters) }
     val found = rememberEpisodeArt(state)
     val art = remember(state.chapters, found) { withThumbnails(state.chapters, found) }
-    return remember(shown, duplicates, gaps, missing, seasons, openSeason, art) {
-        ChapterListModel(shown, duplicates, gaps, missing, seasons, openSeason, art)
+    return remember(marked, duplicates, gaps, missing, seasons, openSeason, art) {
+        ChapterListModel(marked, duplicates, gaps, missing, seasons, openSeason, art)
     }
 }
 

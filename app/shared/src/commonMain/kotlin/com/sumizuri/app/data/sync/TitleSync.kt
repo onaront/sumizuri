@@ -102,6 +102,9 @@ class TitleSync(
     private val news = MutableStateFlow<Map<Long, Int>>(emptyMap())
 
     // What the last check found and may tell about, the titles with the most new chapters first.
+    // Of these titles the ones a notice may tell about.
+    suspend fun toTell(news: Map<Long, Int>): Map<Long, Int> = chooser.toTell(news)
+
     suspend fun lastNews(): List<ChapterNews> = chooser.toTell(news.value).map { (id, added) -> ChapterNews(id, library.nameOf(id), added, library.coverOf(id)) }.sortedByDescending { it.added }
 
     // When each title was last asked with success, so opening it again soon does not ask the source again.

@@ -181,6 +181,7 @@ object SettingKey {
     const val UpdateWifiOnly = "library.update.wifiOnly"
     const val UpdateCharging = "library.update.charging"
     const val AirDates = "library.update.airdates"
+    const val AirNotify = "library.update.airnotify"
     const val UpdateNotify = "library.update.notify"
     const val NoticeAsked = "library.update.noticeAsked"
 

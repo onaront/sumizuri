@@ -100,9 +100,6 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import kotlin.time.Duration.Companion.milliseconds
 
-// The subtitle languages offered first, after Off and any language. One the person chose before is added when it is not here.
-private val SubtitleLanguages = listOf("en", "es", "pt", "fr", "de", "it", "ar", "ru", "id", "ja")
-
 // A focus for the first thing of a step, given once the step has come in, so the remote starts there.
 @Composable
 internal fun firstFocus(): FocusRequester {
@@ -215,158 +212,10 @@ internal fun WatchingStep(step: TvStep, onNext: () -> Unit) {
     }
 }
 
-// The rows of how videos start, one choice each, that scroll when they do not fit, with what comes after them. More adds the rest of what the player keeps: its speed, the skip button, when an episode counts as watched, how long the controls stay and the light around a video.
-@Composable
-internal fun WatchingRows(
-    first: FocusRequester,
-    more: Boolean = false,
-    after: @Composable ColumnScope.() -> Unit = {},
-) {
-    val container = LocalAppContainer.current
-    val prefs by container.playerPrefs.prefs.collectAsStateWithLifecycle(PlayerPrefs())
-    val scope = rememberCoroutineScope()
-    val change: ((PlayerPrefs) -> PlayerPrefs) -> Unit = { edit -> scope.launch { container.playerPrefs.update(edit) } }
-    val on = stringResource(Res.string.tv_on)
-    val off = stringResource(Res.string.tv_off)
-    Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        TvChoiceRow(
-            stringResource(Res.string.tv_quality),
-            listOf(QualityMode.Best, QualityMode.Middle, QualityMode.Lowest, QualityMode.Remember),
-            prefs.qualityMode,
-            { stringResource(qualityLabel(it)) },
-            { mode -> change { it.copy(qualityMode = mode) } },
-            Modifier.focusRequester(first),
-        )
-        TvChoiceRow(
-            stringResource(Res.string.player_set_audio_pref),
-            AudioPreference.entries,
-            prefs.audioPreference,
-            { stringResource(audioLabel(it)) },
-            { audio -> change { it.copy(audioPreference = audio) } },
-        )
-        // Off, any language, then the usual ones, where the empty code means any language.
-        val shownLanguage: String? = if (prefs.showSubtitles) prefs.subtitleLanguage else null
-        val languages =
-            listOf<String?>(null, "") +
-                (SubtitleLanguages + listOfNotNull(prefs.subtitleLanguage.ifEmpty { null })).distinct()
-        TvChoiceRow(
-            stringResource(Res.string.tv_subtitles),
-            languages,
-            shownLanguage,
-            { code ->
-                when (code) {
-                    null -> off
-                    "" -> on
-                    else -> languageName(code)
-                }
-            },
-            { code ->
-                change {
-                    it.copy(
-                        showSubtitles = code != null,
-                        subtitleLanguage = code ?: it.subtitleLanguage,
-                    )
-                }
-            },
-        )
-        TvChoiceRow(
-            stringResource(Res.string.player_set_sub_size),
-            PlayerPrefs.SubtitleSizes,
-            prefs.subtitleSize,
-            {
-                stringResource(
-                    listOf(
-                        Res.string.player_size_small,
-                        Res.string.player_size_medium,
-                        Res.string.player_size_large,
-                    )[PlayerPrefs.SubtitleSizes.indexOf(it).coerceAtLeast(0)],
-                )
-            },
-            { size -> change { it.copy(subtitleSize = size) } },
-        )
-        TvChoiceRow(
-            stringResource(Res.string.tv_autoplay),
-            listOf(true, false),
-            prefs.autoNext,
-            { if (it) on else off },
-            { next -> change { it.copy(autoNext = next) } },
-        )
-        TvChoiceRow(
-            stringResource(Res.string.tv_resume),
-            listOf(true, false),
-            prefs.resume,
-            { if (it) on else off },
-            { resume -> change { it.copy(resume = resume) } },
-        )
-        if (more) {
-            TvChoiceRow(
-                stringResource(Res.string.player_set_speed),
-                PlayerPrefs.Speeds,
-                prefs.speed,
-                { stringResource(Res.string.player_speed_value, speedText(it)) },
-                { speed -> change { it.copy(speed = speed) } },
-            )
-            TvChoiceRow(
-                stringResource(Res.string.player_set_skip),
-                PlayerPrefs.SkipSteps,
-                prefs.skipSeconds,
-                { stringResource(Res.string.player_unit_seconds, it) },
-                { seconds -> change { it.copy(skipSeconds = seconds) } },
-            )
-            TvChoiceRow(
-                stringResource(Res.string.player_set_watched),
-                PlayerPrefs.WatchedAt,
-                prefs.watchedAt,
-                { stringResource(Res.string.display_percent, it) },
-                { share -> change { it.copy(watchedAt = share) } },
-            )
-            TvChoiceRow(
-                stringResource(Res.string.player_set_hide),
-                PlayerPrefs.HideSteps,
-                prefs.hideControlsSeconds,
-                {
-                    if (it ==
-                        0
-                    ) {
-                        stringResource(Res.string.player_hide_never)
-                    } else {
-                        stringResource(Res.string.player_unit_seconds, it)
-                    }
-                },
-                { seconds -> change { it.copy(hideControlsSeconds = seconds) } },
-            )
-            TvChoiceRow(
-                stringResource(Res.string.player_set_ambient),
-                listOf(true, false),
-                prefs.ambient,
-                { if (it) on else off },
-                { glow -> change { it.copy(ambient = glow) } },
-            )
-        }
-        after()
-    }
-}
-
 @Composable
 internal fun DoneStep(onFinish: () -> Unit) {
     val first = firstFocus()
     EndFrame(stringResource(Res.string.tv_done_title), stringResource(Res.string.tv_done_text)) {
         TvButton(stringResource(Res.string.tv_done_button), onFinish, Modifier.focusRequester(first))
     }
-}
-
-internal fun qualityLabel(mode: QualityMode): StringResource = when (mode) {
-    QualityMode.Remember -> Res.string.player_quality_remember
-    QualityMode.Best -> Res.string.player_quality_highest
-    QualityMode.Middle -> Res.string.player_quality_middle
-    QualityMode.Lowest -> Res.string.player_quality_lowest
-}
-
-private fun audioLabel(audio: AudioPreference): StringResource = when (audio) {
-    AudioPreference.Any -> Res.string.player_audio_any
-    AudioPreference.Sub -> Res.string.player_audio_sub
-    AudioPreference.Dub -> Res.string.player_audio_dub
 }

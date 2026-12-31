@@ -38,6 +38,7 @@ import com.sumizuri.app.ui.kit.cover.CoverMemo
 import com.sumizuri.app.ui.kit.image.keepLibraryCovers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -189,6 +190,23 @@ internal fun AppBackgroundWork(container: AppContainer, loader: ImageLoader) {
             UpdatePlan(every, background, wifi, charging)
         }.distinctUntilChanged()
             .collect { UpdatePlatform.plan(it) }
+    }
+    // Asks the system to tell of the next episodes at the hour they air, and again when the days or the choice change.
+    LaunchedEffect(container) {
+        delay((StartQuietMs + StaggerMs * 2).milliseconds)
+        val settings = container.settings
+        combine(settings.flag(SettingKey.AirNotify, false), settings.flag(SettingKey.AirDates, true)) { on, days ->
+            on &&
+                days
+        }.distinctUntilChanged()
+            .collectLatest { on ->
+                while (on) {
+                    awaitQuiet()
+                    UpdatePlatform.planAirs(container.airNotices.coming(container.lock.hidesNames, fresh = true))
+                    delay(DueLookEveryMs.milliseconds)
+                }
+                UpdatePlatform.planAirs(emptyList())
+            }
     }
     // Notices need a yes from the person on newer phones, asked once while notices are on, after the first steps, which ask it themselves.
     val askNotices = rememberNoticePermission()

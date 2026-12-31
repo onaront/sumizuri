@@ -23,20 +23,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.UIKitViewController
+import androidx.compose.ui.viewinterop.UIKitView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sumizuri.app.HidesBars
 import com.sumizuri.app.ScreenTurn
 import com.sumizuri.app.data.model.player.SubtitleBackground
 import com.sumizuri.app.playback.ass.AssLayer
 import platform.AVFoundation.*
-import platform.AVKit.*
 import platform.UIKit.*
 
 actual val touchPlayer: Boolean = true
 
 actual val loudPlayer: Boolean = false
-
-actual val keyedPlaylists: Boolean = false
 
 actual val dashInside: Boolean = false
 
@@ -69,17 +68,20 @@ actual fun rememberPlayerEngine(style: SubtitleStyle): PlayerEngine {
     return engine
 }
 
-// The picture, in the view of the player of the system with its own controls turned off, which the screen of the app draws instead, and the lines of a subtitle file over it.
+// The picture, in a view that shows nothing else, as the screen of the app draws the controls, and the lines of a subtitle file over it.
 @Composable
 actual fun PlayerSurface(engine: PlayerEngine, aspect: AspectMode, modifier: Modifier) {
     val av = engine as? AvEngine ?: return
-    val controller = remember(av) {
-        AVPlayerViewController().apply {
-            player = av.player
-            showsPlaybackControls = false
-            // The app tells the lock screen itself, with the title, the cover and the next episode.
-            updatesNowPlayingInfoCenter = false
-        }
+    val view = remember(av) { VideoView(av.player) }
+    // The small window takes the picture from this view, and goes when the view does.
+    DisposableEffect(view) {
+        SmallWindow.take(view.picture)
+        onDispose { SmallWindow.leave() }
+    }
+    // The app was opened again while the video was small because the app was left, so the video goes back into its page.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        SmallWindow.comeBack()
+        av.wake()
     }
     val cue by av.cue.collectAsState()
     val style by av.style.collectAsState()
@@ -88,11 +90,11 @@ actual fun PlayerSurface(engine: PlayerEngine, aspect: AspectMode, modifier: Mod
     val state by av.state.collectAsState()
     val letters = remember(style.font) { style.font?.let { fontFamilyOf(it) } }
     BoxWithConstraints(modifier) {
-        UIKitViewController(
-            factory = { controller },
+        UIKitView(
+            factory = { view },
             modifier = Modifier.fillMaxSize(),
             update = {
-                it.videoGravity = when (aspect) {
+                it.picture.videoGravity = when (aspect) {
                     AspectMode.Fit -> AVLayerVideoGravityResizeAspect
                     AspectMode.Fill -> AVLayerVideoGravityResizeAspectFill
                     AspectMode.Stretch -> AVLayerVideoGravityResize

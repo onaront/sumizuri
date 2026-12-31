@@ -40,6 +40,7 @@ import com.sumizuri.app.feature.title.chapter.seasonTags
 import com.sumizuri.app.feature.title.chapter.seasonTitle
 import com.sumizuri.app.feature.title.chapter.showOfSeasons
 import com.sumizuri.app.feature.title.chapter.spotText
+import com.sumizuri.app.feature.title.chapter.withFillers
 import com.sumizuri.app.feature.tv.library.meltLeftAndDown
 import com.sumizuri.app.feature.tv.library.rememberWideArt
 import com.sumizuri.app.feature.tv.onboarding.firstFocus
@@ -99,7 +100,7 @@ private fun TitleBody(state: TitleState, title: Title, calls: TvTitleCalls) {
         left = opened
         opened = null
     }
-    val episodes = open?.chapters ?: state.reading
+    val episodes = withFillers(state, open?.chapters ?: if (withSeasons) emptyList() else state.reading)
     val next = state.reading.firstOrNull { it.id == state.target?.id } ?: state.reading.firstOrNull()
     val tagOf = remember(state.reading) { seasonTags(state.reading) }
     Box(Modifier.fillMaxSize()) {

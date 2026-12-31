@@ -3,6 +3,7 @@
 package com.sumizuri.app
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeUIViewController
@@ -23,6 +24,8 @@ import com.sumizuri.app.data.storage.bringIntoSight
 import com.sumizuri.app.data.widget.WidgetWriter
 import com.sumizuri.app.feature.rescue.StartGate
 import com.sumizuri.app.navigation.AppLinks
+import com.sumizuri.app.playback.LocalMiniPlayer
+import com.sumizuri.app.playback.SmallWindow
 import com.sumizuri.app.source.browser.IosChallengeSolver
 import com.sumizuri.app.source.browser.page.IosRenderPageFactory
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -246,6 +249,8 @@ internal fun HidesBars() {
 fun MainViewController(): UIViewController {
     IosApp.start()
     return ComposeUIViewController(configure = { parallelRendering = !StartGuard.holding.value }) {
-        StartGate { App(IosApp.profiles) }
+        CompositionLocalProvider(LocalMiniPlayer provides SmallWindow.control()) {
+            StartGate { App(IosApp.profiles) }
+        }
     }
 }

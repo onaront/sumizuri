@@ -31,7 +31,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,15 +57,18 @@ import com.sumizuri.app.feature.player.SessionState
 import com.sumizuri.app.feature.player.formatTime
 import com.sumizuri.app.feature.player.overlay.ActiveMarker
 import com.sumizuri.app.feature.player.overlay.MarkerKind
+import com.sumizuri.app.feature.player.overlay.SeekPreview
 import com.sumizuri.app.feature.player.picker.Picker
 import com.sumizuri.app.playback.PlayerState
+import com.sumizuri.app.playback.VideoThumbnail
 import com.sumizuri.app.shared.resources.Res
+import com.sumizuri.app.shared.resources.more
 import com.sumizuri.app.shared.resources.player_audio
 import com.sumizuri.app.shared.resources.player_episodes
 import com.sumizuri.app.shared.resources.player_quality
 import com.sumizuri.app.shared.resources.player_skip_ending
 import com.sumizuri.app.shared.resources.player_skip_intro
-import com.sumizuri.app.shared.resources.player_speed
+import com.sumizuri.app.shared.resources.player_skip_recap
 import com.sumizuri.app.shared.resources.player_subtitles
 import com.sumizuri.app.ui.language.stringResource
 import com.sumizuri.app.ui.text.numberedUnit
@@ -97,8 +102,11 @@ internal fun TvPlayerControls(
     marker: ActiveMarker?,
     calls: TvControlCalls,
     strips: StripCalls,
+    aim: SeekAim? = null,
 ) {
     val first = remember { FocusRequester() }
+    // The button whose row was open last, which takes the focus once that row closes.
+    var opened by remember { mutableStateOf<Picker?>(null) }
     LaunchedEffect(controls, strip) {
         if (controls == TvControls.Hidden || controls == TvControls.Bar) return@LaunchedEffect
         repeat(4) {
@@ -146,9 +154,13 @@ internal fun TvPlayerControls(
                 )
             }
             Spacer(Modifier.height(16.dp))
-            TimeBar(player, focusable = controls == TvControls.Buttons, calls.onSeek)
+            TimeBar(player, aim, focusable = controls == TvControls.Buttons, calls.onSeek)
             Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                Text(formatTime(player.positionMs), fontSize = 14.sp, color = Color.White.copy(alpha = 0.8f))
+                Text(
+                    formatTime(aim?.toMs ?: player.positionMs),
+                    fontSize = 14.sp,
+                    color = Color.White.copy(alpha = 0.8f),
+                )
                 Spacer(Modifier.weight(1f))
                 Text(formatTime(player.durationMs), fontSize = 14.sp, color = Color.White.copy(alpha = 0.8f))
             }
@@ -156,7 +168,12 @@ internal fun TvPlayerControls(
                 TvControls.Buttons -> if (strip != null) {
                     Box(Modifier.upTo(calls.onCloseStrip)) { TvChoiceStrip(strip, state, player, first, strips) }
                 } else {
-                    Box(Modifier.downTo { calls.onShow(TvControls.Episodes) }) { Buttons(player, marker, calls, first) }
+                    Box(Modifier.downTo { calls.onShow(TvControls.Episodes) }) {
+                        Buttons(player, marker, calls, first, opened) {
+                            opened = it
+                            calls.onOpen(it)
+                        }
+                    }
                 }
 
                 TvControls.Episodes -> Box(
@@ -171,12 +188,16 @@ internal fun TvPlayerControls(
     }
 }
 
-// The line of time with how much has played. With the buttons showing it can take the focus, and then left and right jump along it.
+// Where a held left or right is going, with the small picture of that spot when the player makes them.
+internal class SeekAim(val toMs: Long, val preview: Boolean, val picture: VideoThumbnail?)
+
+// The line of time with how much has played. With the buttons showing it can take the focus, and then left and right jump along it. While a jump is held the line shows where it goes.
 @Composable
-private fun TimeBar(player: PlayerState, focusable: Boolean, onSeek: (Boolean) -> Unit) {
+private fun TimeBar(player: PlayerState, aim: SeekAim?, focusable: Boolean, onSeek: (Boolean) -> Unit) {
     val press = remember { MutableInteractionSource() }
     val focused by press.collectIsFocusedAsState()
-    val share = if (player.durationMs > 0) (player.positionMs.toFloat() / player.durationMs).coerceIn(0f, 1f) else 0f
+    val at = aim?.toMs ?: player.positionMs
+    val share = if (player.durationMs > 0) (at.toFloat() / player.durationMs).coerceIn(0f, 1f) else 0f
     val accent = MaterialTheme.colorScheme.primary
     BoxWithConstraints(
         Modifier
@@ -192,6 +213,9 @@ private fun TimeBar(player: PlayerState, focusable: Boolean, onSeek: (Boolean) -
             }.focusable(focusable, press),
         contentAlignment = Alignment.CenterStart,
     ) {
+        if (aim?.preview == true) {
+            SeekPreview((constraints.maxWidth * share).toInt(), formatTime(aim.toMs), aim.picture)
+        }
         Box(
             Modifier
                 .fillMaxWidth()
@@ -218,7 +242,14 @@ private fun TimeBar(player: PlayerState, focusable: Boolean, onSeek: (Boolean) -
 
 // The previous episode, play or pause, the next one and the skip of an intro on the left, and the panels on the right.
 @Composable
-private fun Buttons(player: PlayerState, marker: ActiveMarker?, calls: TvControlCalls, first: FocusRequester) {
+private fun Buttons(
+    player: PlayerState,
+    marker: ActiveMarker?,
+    calls: TvControlCalls,
+    first: FocusRequester,
+    opened: Picker?,
+    onOpen: (Picker) -> Unit,
+) {
     Row(
         Modifier.fillMaxWidth().padding(top = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -228,7 +259,7 @@ private fun Buttons(player: PlayerState, marker: ActiveMarker?, calls: TvControl
         RoundButton(
             if (player.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
             calls.onPlayPause,
-            Modifier.focusRequester(first),
+            if (opened == null) Modifier.focusRequester(first) else Modifier,
         )
         calls.onNext?.let { RoundButton(Icons.Rounded.SkipNext, it) }
         marker?.let { found -> TvButton(stringResource(skipLabel(found)), { calls.onSkip(found) }) }
@@ -238,15 +269,20 @@ private fun Buttons(player: PlayerState, marker: ActiveMarker?, calls: TvControl
             Picker.Subtitles to Res.string.player_subtitles,
             Picker.Audio to Res.string.player_audio,
             Picker.Quality to Res.string.player_quality,
-            Picker.Speed to Res.string.player_speed,
-        ).forEach { (picker, name) -> Pill(stringResource(name)) { calls.onOpen(picker) } }
+            Picker.Settings to Res.string.more,
+        ).forEach { (picker, name) ->
+            Pill(
+                stringResource(name),
+                if (picker == opened) Modifier.focusRequester(first) else Modifier,
+            ) { onOpen(picker) }
+        }
     }
 }
 
 // A small button of the right side, as wide as its name.
 @Composable
-private fun Pill(text: String, onClick: () -> Unit) {
-    Box(Modifier.tvCard(onClick, RoundedCornerShape(50)).padding(horizontal = 18.dp, vertical = 11.dp)) {
+private fun Pill(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(modifier.tvCard(onClick, RoundedCornerShape(50)).padding(horizontal = 18.dp, vertical = 11.dp)) {
         Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
     }
 }
@@ -294,10 +330,8 @@ internal fun TvSkipHint(marker: ActiveMarker?) {
     }
 }
 
-private fun skipLabel(marker: ActiveMarker) = if (marker.kind ==
-    MarkerKind.Intro
-) {
-    Res.string.player_skip_intro
-} else {
-    Res.string.player_skip_ending
+private fun skipLabel(marker: ActiveMarker) = when (marker.kind) {
+    MarkerKind.Recap -> Res.string.player_skip_recap
+    MarkerKind.Intro -> Res.string.player_skip_intro
+    MarkerKind.Outro -> Res.string.player_skip_ending
 }

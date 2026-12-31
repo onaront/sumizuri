@@ -3,7 +3,7 @@ package com.sumizuri.app.playback
 import android.content.Context
 import android.net.Uri
 import android.view.SurfaceView
-import androidx.media3.common.AudioAttributes
+import androidx.compose.ui.graphics.Color
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -24,11 +24,13 @@ import com.sumizuri.app.data.storage.places.pickedAddress
 import com.sumizuri.app.playback.ass.AssNow
 import com.sumizuri.app.playback.dash.dashHeight
 import com.sumizuri.app.playback.exo.ExoThumbnails
+import com.sumizuri.app.playback.exo.PhoneReaders
 import com.sumizuri.app.playback.exo.SetLoading
 import com.sumizuri.app.playback.exo.ShiftedRenderers
 import com.sumizuri.app.playback.exo.Shifts
 import com.sumizuri.app.playback.exo.SoundShaper
 import com.sumizuri.app.playback.exo.StyledLines
+import com.sumizuri.app.playback.exo.makePlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -61,29 +63,16 @@ class ExoEngine(context: Context) : PlayerEngine {
     private val shifts = Shifts()
     private val shaper = SoundShaper()
     private val loading = SetLoading()
+    private val readers = PhoneReaders()
 
-    // A call or another app that plays pauses the video, and so does pulling out the headphones. The network stays up while the screen is off.
-    val exo: ExoPlayer = ExoPlayer
-        .Builder(appContext)
-        .setAudioAttributes(
-            AudioAttributes
-                .Builder()
-                .setUsage(C.USAGE_MEDIA)
-                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-                .build(),
-            true,
-        ).setRenderersFactory(ShiftedRenderers(appContext, shifts, shaper))
-        .setLoadControl(loading)
-        .setHandleAudioBecomingNoisy(true)
-        .setWakeMode(C.WAKE_MODE_NETWORK)
-        .build()
+    val exo: ExoPlayer = makePlayer(appContext, ShiftedRenderers(appContext, shifts, shaper, readers), loading)
     private val controls = PlaybackControls(appContext, exo, scope)
     private val mutable = MutableStateFlow(PlayerState())
     override val state: StateFlow<PlayerState> = mutable
 
     // The colors at the edges of the picture, read from the screen by the view that shows the video while they are wanted.
-    internal val glow = MutableStateFlow(emptyList<androidx.compose.ui.graphics.Color>())
-    override val ambient: StateFlow<List<androidx.compose.ui.graphics.Color>> = glow
+    internal val glow = MutableStateFlow(emptyList<Color>())
+    override val ambient: StateFlow<List<Color>> = glow
 
     internal var glowOn = false
 
@@ -146,6 +135,7 @@ class ExoEngine(context: Context) : PlayerEngine {
     }
 
     private fun failed(error: PlaybackException) {
+        if (readers.giveUp(error)) return exo.prepare()
         val playing = media
         // A sound beside the video that cannot be read stops the whole video, so it is opened once more without them.
         if (playing != null && beside.size > listOfNotNull(playing.pairedAudio).size) {

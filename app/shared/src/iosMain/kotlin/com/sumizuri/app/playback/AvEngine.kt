@@ -6,6 +6,7 @@ import com.sumizuri.app.data.model.player.SubtitleBackground
 import com.sumizuri.app.playback.ass.AssNow
 import com.sumizuri.app.playback.ass.AssScript
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.readValue
 import kotlinx.cinterop.useContents
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +38,9 @@ private const val SavingBits = 1_500_000.0
 private const val InsideSubtitle = "in:s:"
 private const val InsideAudio = "in:a:"
 
+// The start of the id of a sound that was a file of its own, then its number in what is played.
+private const val BesideAudio = "by:a:"
+
 // Plays a video with AVPlayer of the system. It plays what the system can play, which is the streams and files of the usual kinds. The subtitles and sounds in the video are chosen with the system, and the subtitle files of a source are read here and drawn by the screen.
 class AvEngine : PlayerEngine {
     private val mutable = MutableStateFlow(PlayerState())
@@ -56,6 +60,11 @@ class AvEngine : PlayerEngine {
     val lift: StateFlow<Float> = raised
 
     private var media: PlayerMedia? = null
+
+    // Makes what is opened, which takes a moment for a video that comes in several parts, and the sounds that were files of their own.
+    private val sources = AvSources()
+    private var opening: Job? = null
+    private var beside: List<Pair<Int, PlayerTrack>> = emptyList()
 
     internal fun positionNow(): Long = (
         (
@@ -111,23 +120,8 @@ class AvEngine : PlayerEngine {
     }
 
     override fun open(media: PlayerMedia, startMs: Long, play: Boolean) {
-        val address = NSURL.URLWithString(media.url)
-        if (address == null) {
-            mutable.update {
-                it.copy(
-                    problem = PlayerProblem.Failed,
-                    message = "The address of the video is not valid",
-                )
-            }
-            return
-        }
-        // The headers a site wants with its video go in an option the system reads, though it is not documented.
-        val asset = AVURLAsset(uRL = address, options = mapOf("AVURLAssetHTTPHeaderFieldsKey" to media.headers))
-        val item = AVPlayerItem(asset = asset)
-        item.textStyleRules = textRules(looks.value)
-        tune(item)
+        opening?.cancel()
         pictures.forget()
-        player.replaceCurrentItemWithPlayerItem(item)
         resetTracks(media)
         mutable.update {
             PlayerState(
@@ -139,6 +133,31 @@ class AvEngine : PlayerEngine {
                 },
             )
         }
+        if (sources.plain(media)) return begin(sources.open(media), startMs, play)
+        // Nothing of the video before it plays on while the parts are put together.
+        player.replaceCurrentItemWithPlayerItem(null)
+        opening = scope.launch { begin(sources.make(media), startMs, play) }
+    }
+
+    fun wake() {
+        scope.launch { sources.wake() }
+    }
+
+    private fun begin(source: AvSource?, startMs: Long, play: Boolean) {
+        if (source == null) {
+            mutable.update {
+                it.copy(
+                    problem = PlayerProblem.Failed,
+                    message = "The address of the video is not valid",
+                )
+            }
+            return
+        }
+        beside = source.sounds
+        val item = AVPlayerItem(asset = source.asset)
+        item.textStyleRules = textRules(looks.value)
+        tune(item)
+        player.replaceCurrentItemWithPlayerItem(item)
         if (startMs > 0) seekTo(startMs)
         if (play) play()
     }
@@ -159,8 +178,10 @@ class AvEngine : PlayerEngine {
         player.pause()
     }
 
+    // Goes to the very moment asked for. Left to itself the system goes to a near place that opens faster, which can be seconds away.
     override fun seekTo(positionMs: Long) {
-        player.seekToTime(CMTimeMakeWithSeconds(positionMs / 1000.0, 600))
+        val exact = kCMTimeZero.readValue()
+        player.seekToTime(CMTimeMakeWithSeconds(positionMs / 1000.0, 600), exact, exact)
     }
 
     override fun setSpeed(speed: Float) {
@@ -204,11 +225,21 @@ class AvEngine : PlayerEngine {
 
     override fun selectAudio(id: String) {
         val item = player.currentItem ?: return
+        id.removePrefix(BesideAudio).toIntOrNull()?.let { return hear(item, it) }
         val group = audible ?: return
         val at = id.removePrefix(InsideAudio).toIntOrNull() ?: return
         val option = inAudios.getOrNull(at) ?: return
         item.selectMediaOption(option, group)
         mutable.update { it.copy(audio = id) }
+    }
+
+    // Lets one of the sounds that were files of their own be heard, and silences the others.
+    private fun hear(item: AVPlayerItem, number: Int) {
+        for (track in item.tracks.filterIsInstance<AVPlayerItemTrack>()) {
+            val sound = track.assetTrack?.takeIf { it.mediaType == AVMediaTypeAudio } ?: continue
+            track.enabled = sound.trackID == number
+        }
+        mutable.update { it.copy(audio = "$BesideAudio$number") }
     }
 
     // Only the subtitle files read here can be moved, as the system shows the ones in the video itself.
@@ -248,8 +279,10 @@ class AvEngine : PlayerEngine {
 
     override fun release() {
         controls.release()
+        opening?.cancel()
         cueLoad?.cancel()
         scope.cancel()
+        sources.close()
         player.pause()
         player.replaceCurrentItemWithPlayerItem(null)
     }
@@ -267,6 +300,7 @@ class AvEngine : PlayerEngine {
         audible = null
         inSubtitles = emptyList()
         inAudios = emptyList()
+        beside = emptyList()
     }
 
     // Reads the subtitle file at the address of a track and keeps its lines to draw.
@@ -286,22 +320,6 @@ class AvEngine : PlayerEngine {
         }
     }
 
-    // How the system draws the subtitles of the video: size, color, bold, and the edge or the box behind the letters.
-    private fun textRules(style: SubtitleStyle): List<AVTextStyleRule> {
-        fun channel(shift: Int) = ((style.color shr shift) and 0xFF) / 255.0
-        val marks = mutableMapOf<Any?, Any?>(
-            "ForegroundColorARGB" to listOf(channel(24), channel(16), channel(8), channel(0)),
-            "BaseFontSizePercentageRelativeToVideoHeight" to style.sizeSp * 0.26,
-            "BoldStyle" to style.bold,
-        )
-        when (style.background) {
-            SubtitleBackground.Box -> marks["CharacterBackgroundColorARGB"] = listOf(0.7, 0.0, 0.0, 0.0)
-            SubtitleBackground.Outline -> marks["EdgeStyle"] = "Uniform"
-            SubtitleBackground.None -> marks["EdgeStyle"] = "None"
-        }
-        return listOfNotNull(AVTextStyleRule.textStyleRuleWithTextMarkupAttributes(marks))
-    }
-
     // Reads the subtitles and sounds inside the video the first time it is ready, and which of them the system chose.
     private fun readInside(item: AVPlayerItem) {
         if (item.status != AVPlayerItemStatusReadyToPlay) return
@@ -312,17 +330,26 @@ class AvEngine : PlayerEngine {
             audible = AVMediaCharacteristicAudible?.let { asset.mediaSelectionGroupForMediaCharacteristic(it) }
             inSubtitles = legible?.options.orEmpty().filterIsInstance<AVMediaSelectionOption>()
             inAudios = audible?.options.orEmpty().filterIsInstance<AVMediaSelectionOption>()
+            // Only the first of them is heard at the start, as all of them would play at once.
+            beside.firstOrNull()?.let { hear(item, it.first) }
         }
         val files = media?.subtitles.orEmpty().filter { it.url != null }
         val subtitles =
             files + inSubtitles.mapIndexed { index, option -> named("$InsideSubtitle$index", option, index) }
-        val audios = inAudios.mapIndexed { index, option -> named("$InsideAudio$index", option, index) }
+        val audios = if (beside.isEmpty()) {
+            inAudios.mapIndexed { index, option -> named("$InsideAudio$index", option, index) }
+        } else {
+            beside.mapIndexed { index, (number, sound) -> sound.copy(id = "$BesideAudio$number", ordinal = index + 1) }
+        }
         val selection = item.currentMediaSelection
         val picked = legible?.let { selection.selectedMediaOptionInMediaSelectionGroup(it) }
         val subtitle = sidecar ?: inSubtitles.indexOf(picked).takeIf { it >= 0 }?.let { "$InsideSubtitle$it" }
         val spoken = audible?.let { selection.selectedMediaOptionInMediaSelectionGroup(it) }
         val audio = inAudios.indexOf(spoken).takeIf { it >= 0 }?.let { "$InsideAudio$it" }
-        mutable.update { it.copy(subtitles = subtitles, audios = audios, subtitle = subtitle, audio = audio) }
+        mutable.update {
+            val heard = if (beside.isEmpty()) audio else it.audio
+            it.copy(subtitles = subtitles, audios = audios, subtitle = subtitle, audio = heard)
+        }
     }
 
     private fun named(id: String, option: AVMediaSelectionOption, index: Int): PlayerTrack {

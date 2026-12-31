@@ -37,6 +37,7 @@ import com.sumizuri.app.data.library.EpisodeStill
 import com.sumizuri.app.data.model.Kind
 import com.sumizuri.app.data.model.Title
 import com.sumizuri.app.feature.title.ChapterItem
+import com.sumizuri.app.feature.title.chapter.FillerPill
 import com.sumizuri.app.feature.title.chapter.episodeTitleOf
 import com.sumizuri.app.ui.kit.cover.CoverArt
 import com.sumizuri.app.ui.kit.cover.focus.focusAlignment
@@ -153,6 +154,7 @@ private fun EpisodeCard(
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White.copy(alpha = if (episode.read) 0.7f else 1f),
             )
+            episode.mark?.let { FillerPill(it, Modifier.align(Alignment.TopEnd).padding(8.dp), over = true) }
             if (watched > 0f) {
                 Box(
                     Modifier

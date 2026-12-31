@@ -76,6 +76,7 @@ internal fun ChapterListRow(
             )
             ChapterSubtitle(chapter, marks)
         }
+        chapter.mark?.let { FillerPill(it, Modifier.padding(horizontal = 8.dp)) }
     }
 }
 

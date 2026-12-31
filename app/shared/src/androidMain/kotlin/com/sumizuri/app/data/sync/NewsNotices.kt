@@ -80,7 +80,7 @@ private suspend fun coverOf(context: Context, url: String?): Bitmap? {
 }
 
 // Opens a link of the app in it, which the app reads like any sumizuri link.
-private fun openLink(context: Context, link: String, code: Long): PendingIntent {
+internal fun openLink(context: Context, link: String, code: Long): PendingIntent {
     val intent = (context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent()).apply {
         action = Intent.ACTION_VIEW
         data = Uri.parse(link)

@@ -50,6 +50,9 @@ import com.sumizuri.app.playback.PlayerEngine
 import com.sumizuri.app.playback.PlayerSurface
 import com.sumizuri.app.playback.PlayerSystemUi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 
 // What of the controls shows: nothing, the line of time alone after a jump or a pause, the line with its buttons, or the episodes of the season.
@@ -65,7 +68,11 @@ private const val HideMs = 5000L
 // A press of left or right this soon after the last one counts as holding it, and the jumps grow.
 private const val HoldGapMs = 450L
 
-// The player on a TV, moved with the remote. While watching nothing is on the screen. OK pauses or plays and shows the line of time, or skips the intro while its button shows. Left and right jump 10 seconds, more as the key is held. Up, down or OK shows the buttons first, and down from them the episodes of the season. Subtitles, audio, quality and speed open as a row of cards where the buttons were. Back closes that row, then hides the controls, then leaves. The media keys of a remote work at any time.
+// How long the mark of a jump waits for the video, and how near counts as there.
+private const val ArriveMs = 1500L
+private const val NearMs = 2000L
+
+// The player on a TV, moved with the remote. While watching nothing is on the screen. OK pauses or plays and shows the line of time, or skips the intro while its button shows. Left and right jump 10 seconds, more as the key is held, with a small picture of the spot. Up, down or OK shows the buttons first, and down from them the episodes of the season. Subtitles, audio, quality and the rest open as a row of cards where the buttons were. Back closes that row, then hides the controls, then leaves. The media keys of a remote work at any time.
 @Composable
 internal fun TvPlayerScreen(session: PlayerSession, engine: PlayerEngine, onClose: () -> Unit) {
     val state by session.state.collectAsStateWithLifecycle()
@@ -78,6 +85,10 @@ internal fun TvPlayerScreen(session: PlayerSession, engine: PlayerEngine, onClos
     var rootFocused by remember { mutableStateOf(false) }
     val root = remember { FocusRequester() }
     val hold = remember { HoldCount() }
+
+    // Where a jump is going, until the video is there.
+    var aim by remember { mutableStateOf<Long?>(null) }
+    val thumbnail by engine.thumbnail.collectAsStateWithLifecycle()
     val failed = state.phase == PlayerPhase.Failed
     val video = state.current
     val marker = PlayerMarkers.active(player.positionMs, state.marks, player.durationMs)
@@ -96,11 +107,26 @@ internal fun TvPlayerScreen(session: PlayerSession, engine: PlayerEngine, onClos
         strip = null
     }
 
+    // One press jumps at once. A held key only moves the mark on the line of time with a small picture, and the video goes there when it is let go.
     fun seek(forward: Boolean) {
         val step = hold.step(nowMillis())
         val now = engine.state.value
-        engine.seekTo(PlayerGestureMath.clamp(now.positionMs + if (forward) step else -step, now.durationMs))
+        val to = PlayerGestureMath.clamp((aim ?: now.positionMs) + if (forward) step else -step, now.durationMs)
+        aim = to
+        if (!hold.held) {
+            engine.seekTo(to)
+        } else if (prefs.seekPictures) {
+            engine.thumbnailAt(to)
+        }
         if (controls == TvControls.Hidden) show(TvControls.Bar) else tick++
+    }
+    LaunchedEffect(aim) {
+        val to = aim ?: return@LaunchedEffect
+        delay(HoldGapMs.milliseconds)
+        if (hold.held) engine.seekTo(to)
+        // The mark waits for the video, as it would jump back for a moment otherwise.
+        withTimeoutOrNull(ArriveMs.milliseconds) { engine.state.first { abs(it.positionMs - to) < NearMs } }
+        aim = null
     }
 
     fun playPause() {
@@ -127,7 +153,7 @@ internal fun TvPlayerScreen(session: PlayerSession, engine: PlayerEngine, onClos
         if (state.upNext != null) {
             session.upNext.stay()
         } else if (strip != null) {
-            strip = null
+            strip = strip?.over()
         } else {
             hide()
         }
@@ -151,8 +177,11 @@ internal fun TvPlayerScreen(session: PlayerSession, engine: PlayerEngine, onClos
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 // The media keys of a remote work wherever the focus is.
                 when (event.key) {
-                    Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause -> return@onPreviewKeyEvent true.also {
-                        playPause()
+                    Key.MediaPlayPause -> return@onPreviewKeyEvent true.also { playPause() }
+
+                    // Remotes with a key for each of the two mean that one, whatever the video does now.
+                    Key.MediaPlay, Key.MediaPause -> return@onPreviewKeyEvent true.also {
+                        if (engine.state.value.playing != (event.key == Key.MediaPlay)) playPause()
                     }
 
                     Key.MediaFastForward -> return@onPreviewKeyEvent true.also { seek(true) }
@@ -276,16 +305,29 @@ internal fun TvPlayerScreen(session: PlayerSession, engine: PlayerEngine, onClos
                         strip = null
                         session.picks.speed(speed)
                     },
+                    onOpen = { strip = it },
+                    onClose = { strip = null },
+                    session = session,
                 ),
+                aim?.let { SeekAim(it, hold.held, thumbnail.takeIf { prefs.seekPictures }) },
             )
         }
     }
+}
+
+// The row a row was opened from, which back goes to.
+private fun Picker.over(): Picker? = when (this) {
+    Picker.Speed, Picker.Sleep -> Picker.Settings
+    Picker.SubtitleSearch -> Picker.Subtitles
+    else -> null
 }
 
 // Counts how long left or right has been held by how quickly the presses come, so a held key jumps further: 10 seconds, then 30, then a minute.
 private class HoldCount {
     private var last = 0L
     private var streak = 0
+
+    val held: Boolean get() = streak > 0
 
     fun step(now: Long): Long {
         streak = if (now - last < HoldGapMs) streak + 1 else 0

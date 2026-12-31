@@ -22,6 +22,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.sumizuri.app.AndroidApp
 import com.sumizuri.app.core.log.AppLog
+import com.sumizuri.app.data.anilist.AirNotice
 import com.sumizuri.app.shared.resources.Res
 import com.sumizuri.app.shared.resources.notice_channel_checking
 import com.sumizuri.app.shared.resources.notice_channel_new
@@ -89,10 +90,18 @@ actual object UpdatePlatform {
         NotificationManagerCompat.from(context).notify(NewsNotice, notice)
     }
 
+    actual fun planAirs(coming: List<AirNotice>) = AirPlan.set(coming)
+
     actual fun clearNews() {
+        AirPlan.set(emptyList())
         val context = AndroidApp.context
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        manager.activeNotifications.filter { it.notification.group == NewsGroup }.forEach { manager.cancel(it.id) }
+        manager.activeNotifications.filter { it.notification.group == NewsGroup }.forEach {
+            manager.cancel(
+                it.tag,
+                it.id,
+            )
+        }
     }
 }
 

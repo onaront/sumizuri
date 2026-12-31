@@ -109,6 +109,8 @@ kotlin {
             implementation(libs.media3.okhttp)
             implementation(libs.media3.ui)
             implementation(libs.media3.session)
+            // Reads the sounds and pictures a phone has no reader of its own for, such as AC3, DTS and 10 bit H.264.
+            implementation(libs.nextlib)
             implementation(libs.onnxruntime.android)
         }
         commonMain.dependencies {
@@ -143,6 +145,8 @@ kotlin {
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
+            // The player takes saved streams only from an address, which a small server on the device gives it.
+            implementation(libs.ktor.network)
         }
         jvmMain.dependencies {
             implementation(libs.kcef)

@@ -3,7 +3,6 @@ package com.sumizuri.app.playback.dash
 import com.sumizuri.app.data.download.fileAddress
 import com.sumizuri.app.playback.dashInside
 import com.sumizuri.app.playback.fetchPlaylist
-import com.sumizuri.app.playback.keyedPlaylists
 import com.sumizuri.app.source.model.SourceTrack
 import com.sumizuri.app.source.model.SourceVideo
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +35,6 @@ internal class DashSave(val video: DashCopy, val sound: DashCopy?)
 
 // Turns a DASH video into one video for each of its qualities. A player that reads DASH by itself gets the manifest with the height picked, and one that may not gets a playlist made from it. A manifest that cannot be read is left as it was.
 internal suspend fun expandDash(video: SourceVideo, toPlay: Boolean): List<SourceVideo> {
-    if (toPlay && !dashInside && !keyedPlaylists) return listOf(video)
     val manifest = manifestOf(video) ?: return listOf(video)
     if (toPlay && !dashInside) return playable(video, manifest) ?: listOf(video)
     if (manifest.qualities.any { it.height == null }) return listOf(video)

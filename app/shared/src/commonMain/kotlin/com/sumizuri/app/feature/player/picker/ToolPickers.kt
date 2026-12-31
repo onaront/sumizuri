@@ -42,11 +42,11 @@ import com.sumizuri.app.shared.resources.player_snapshot
 import com.sumizuri.app.ui.language.stringResource
 
 // How long the sleep timer can wait, in minutes.
-private val SleepMinutes = listOf(10, 20, 30, 45, 60, 90, 120)
+internal val SleepMinutes = listOf(10, 20, 30, 45, 60, 90, 120)
 
 // What the sleep timer is set to, in words, or null while it is off.
 @Composable
-private fun sleepWord(tools: ToolState): String? = when {
+internal fun sleepWord(tools: ToolState): String? = when {
     tools.sleepAtEnd -> stringResource(Res.string.player_sleep_end)
     tools.sleepAt != null -> stringResource(Res.string.player_sleep_left, minutesLeft(tools.sleepAt))
     else -> null

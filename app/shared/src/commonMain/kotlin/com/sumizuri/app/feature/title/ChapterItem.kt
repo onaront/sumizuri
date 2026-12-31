@@ -1,5 +1,7 @@
 package com.sumizuri.app.feature.title
 
+import com.sumizuri.app.feature.player.EpisodeKind
+
 // One row of the chapter list, from the database or straight from a source. The time is epoch milliseconds, or 0 when unknown.
 data class ChapterItem(
     val key: String,
@@ -25,6 +27,8 @@ data class ChapterItem(
     // Its language as a code such as en, and its volume, when the source names them.
     val language: String? = null,
     val volume: Double? = null,
+    // Whether the episode is a filler or a recap, once that was looked up.
+    val mark: EpisodeKind? = null,
     // Other labels the source gave, by name.
     val tags: Map<String, String> = emptyMap(),
     // The picture of the chapter itself, such as the cover of a volume.

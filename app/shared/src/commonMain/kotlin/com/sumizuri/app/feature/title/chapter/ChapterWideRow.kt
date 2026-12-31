@@ -166,6 +166,7 @@ internal fun ChapterWideRow(
                         color = colors.onPrimary,
                     )
                 }
+                chapter.mark?.let { FillerPill(it) }
             }
             ChapterSubtitle(if (art != null && !tall) chapter.copy(name = numbered) else chapter, marks, false, quiet)
         }

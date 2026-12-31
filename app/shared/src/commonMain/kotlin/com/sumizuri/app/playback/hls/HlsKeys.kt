@@ -2,7 +2,6 @@ package com.sumizuri.app.playback.hls
 
 import com.sumizuri.app.data.download.fileAddress
 import com.sumizuri.app.playback.fetchPlaylist
-import com.sumizuri.app.playback.keyedPlaylists
 import com.sumizuri.app.source.model.SourceVideo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,7 +18,7 @@ private val WebAddress = Regex("^https?://", RegexOption.IGNORE_CASE)
 
 // A stream whose source gave its key gets its playlist kept on the device with the key written in, so the player never asks the address of the key, which the site serves wrapped. A playlist that cannot be read is left as it was.
 internal suspend fun withStreamKeys(videos: List<SourceVideo>): List<SourceVideo> {
-    if (!keyedPlaylists || videos.none { it.hlsKey != null }) return videos
+    if (videos.none { it.hlsKey != null }) return videos
     return videos.map { video ->
         val key = video.hlsKey?.let(::hlsKeyBytes) ?: return@map video
         val audio = video.pairedAudio?.let { track ->

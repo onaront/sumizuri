@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.LocalOffer
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.RecordVoiceOver
@@ -92,6 +93,7 @@ import com.sumizuri.app.shared.resources.player_set_swipe
 import com.sumizuri.app.shared.resources.player_set_watched
 import com.sumizuri.app.shared.resources.player_set_widest
 import com.sumizuri.app.shared.resources.update_air_dates
+import com.sumizuri.app.shared.resources.update_air_notify
 import org.jetbrains.compose.resources.StringResource
 
 // The icons of the player settings, which join the others in settingIconOf.
@@ -184,6 +186,8 @@ internal fun playerSettingIconOf(title: StringResource): ImageVector? = when (ti
     Res.string.player_set_font -> Icons.Outlined.FontDownload
 
     Res.string.update_air_dates -> Icons.Outlined.CalendarMonth
+
+    Res.string.update_air_notify -> Icons.Outlined.NotificationsActive
 
     Res.string.download_every_sound -> Icons.Outlined.LibraryMusic
 

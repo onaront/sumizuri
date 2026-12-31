@@ -26,8 +26,6 @@ actual val touchPlayer: Boolean = false
 
 actual val loudPlayer: Boolean = true
 
-actual val keyedPlaylists: Boolean = true
-
 actual val dashInside: Boolean = false
 
 actual val landscapeLockable: Boolean = false

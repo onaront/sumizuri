@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -43,6 +44,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
@@ -51,7 +56,9 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import com.sumizuri.app.data.model.Kind
 import com.sumizuri.app.feature.player.PlayerPhase
 import com.sumizuri.app.feature.player.SessionState
@@ -91,6 +98,17 @@ import kotlin.math.roundToInt
 // How solid the island is over the video, and the room each named action takes in the row of a wide island.
 private const val IslandShade = 0.92f
 private val WideActionWidth = 72.dp
+private val SlimActionWidth = 52.dp
+
+// A window lower than this has no room for the three rows of a phone, so it gets the wide island from this width on, with the names of the actions only where they fit.
+private val ShortBelow = 480.dp
+private val ShortWideFrom = 540.dp
+private val NamesFrom = 680.dp
+
+// Half the height of the play button with some air, the room the buttons in the corners take above the island, and the width at which those fit beside the play buttons.
+private val TransportHalf = 44.dp
+private val CornerRoom = 52.dp
+private val BesideFrom = 740.dp
 
 // The controls over the video, built like the reader: the buttons to play in the middle, and one island at the bottom. On a phone the island holds the way back with the names, the line to jump along and a row of named actions, and a choice opens inside it above them. On a wide window the names and the named actions share one row, the line runs under them with the sound and the window buttons at its end, and a choice hangs above the right end. The island slides up as it shows, a ring of ink spreads from it once, and its rows rise in from the bottom one after another.
 @Composable
@@ -107,10 +125,19 @@ internal fun AnimatedVisibilityScope.PlayerOverlay(
     onIslandRoom: (Dp) -> Unit = {},
 ) {
     val reduce = LocalReduceMotion.current
-    val wide = isWideWindow()
     val density = LocalDensity.current
+    val window = with(density) {
+        LocalWindowInfo.current.containerSize
+            .toSize()
+            .toDpSize()
+    }
+    val short = window.height < ShortBelow
+    val wide = isWideWindow() || (short && window.width >= ShortWideFrom)
+    val named = window.width >= NamesFrom
+    // How much of the bottom of the window the island takes, which the play buttons keep clear of.
+    var room by remember { mutableStateOf(0.dp) }
     // A choice takes at most half the height of the window, so the video stays in sight.
-    val panelMax = with(density) { (LocalWindowInfo.current.containerSize.height * 0.5f).toDp() }
+    val panelMax = window.height * 0.5f
     val actions = playerActions(session, engine, picker, calls)
     val choice: @Composable (Picker?) -> Unit = { shown -> shown?.let { pickerContent(it) } }
     val seek: @Composable (Modifier) -> Unit = { look ->
@@ -128,8 +155,11 @@ internal fun AnimatedVisibilityScope.PlayerOverlay(
     }
     Box(Modifier.fillMaxSize()) {
         // While the episode is still being found or opened, the loading card in the middle takes the place of the buttons. An open choice puts them away, so it never sits over them.
-        if (picker == null && session.phase != PlayerPhase.Loading) {
-            Box(Modifier.align(Alignment.Center)) { Transport(session, engine, calls) }
+        // On a short window the card of the next episode needs their place too.
+        if (picker == null && session.phase != PlayerPhase.Loading && !(short && session.upNext != null)) {
+            Box(Modifier.align(Alignment.Center).offset(y = -transportLift(window, room))) {
+                Transport(session, engine, calls)
+            }
         }
         Box(
             Modifier
@@ -137,8 +167,10 @@ internal fun AnimatedVisibilityScope.PlayerOverlay(
                 .fillMaxWidth()
                 .windowInsetsPadding(
                     WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
-                ).onSizeChanged { onIslandRoom(with(density) { it.height.toDp() }) }
-                .padding(DockMargin)
+                ).onSizeChanged {
+                    room = with(density) { it.height.toDp() }
+                    onIslandRoom(room)
+                }.padding(DockMargin)
                 .animateEnterExit(
                     enter = if (reduce) EnterTransition.None else slideInVertically(spring(0.8f, 420f)) { it / 3 },
                     exit = if (reduce) ExitTransition.None else slideOutVertically(tween(140)) { it / 4 },
@@ -154,10 +186,11 @@ internal fun AnimatedVisibilityScope.PlayerOverlay(
                 IslandSurface(open = true, shade = IslandShade, solid = picker != null && !wide) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)) {
                         if (wide) {
-                            CompositionLocalProvider(LocalDockLabels provides true) {
+                            CompositionLocalProvider(LocalDockLabels provides named) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     TitleRow(session, calls, Modifier.weight(1f).cascade(1, reduce, true))
-                                    Row(Modifier.width(WideActionWidth * actions.size).cascade(2, reduce, true)) {
+                                    val each = if (named) WideActionWidth else SlimActionWidth
+                                    Row(Modifier.width(each * actions.size).cascade(2, reduce, true)) {
                                         actions.forEach { DockAction(it.icon, it.label, it.active, it.onClick) }
                                     }
                                 }
@@ -184,6 +217,13 @@ internal fun AnimatedVisibilityScope.PlayerOverlay(
             }
         }
     }
+}
+
+// How far the play buttons move up from the middle, so the island and the buttons above it never cover them. They stay in the middle where there is room.
+private fun transportLift(window: DpSize, island: Dp): Dp {
+    val below = island + if (window.width < BesideFrom) CornerRoom else 0.dp
+    val most = (window.height / 2 - TransportHalf).coerceAtLeast(0.dp)
+    return (below + TransportHalf - window.height / 2).coerceIn(0.dp, most)
 }
 
 // The way back, and the episode with the title under it.

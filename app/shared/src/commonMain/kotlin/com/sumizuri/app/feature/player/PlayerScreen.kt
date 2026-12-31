@@ -81,7 +81,7 @@ internal fun PlayerScreen(session: PlayerSession, engine: PlayerEngine, onClose:
     val fullscreen = LocalFullscreen.current
     // The small floating player. While it shows, only the picture is drawn: a tap plays or pauses, and a double tap brings the player back.
     val mini = LocalMiniPlayer.current
-    val small = mini?.active == true
+    val small = mini?.active == true && !mini.pageStays
     val shape = if (player.videoWidth > 0 &&
         player.videoHeight > 0
     ) {
@@ -250,7 +250,7 @@ internal fun PlayerScreen(session: PlayerSession, engine: PlayerEngine, onClose:
         },
         onFit = ::cycleFit,
         onPreview = if (prefs.seekPictures) engine::thumbnailAt else null,
-        onMini = mini?.let { control -> { control.enter(shape) } },
+        onMini = mini?.let { control -> { if (control.active) control.exit() else control.enter(shape) } },
         onVolume = if (touchPlayer) null else ::volumeTo,
         landscape = rememberLandscapeLock(),
     )
