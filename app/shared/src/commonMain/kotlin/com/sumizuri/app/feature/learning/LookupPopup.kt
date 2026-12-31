@@ -39,7 +39,7 @@ internal fun LookupPopup(
     anchor: LookupAnchor? = null,
     level: Int = 0,
     clearChildren: () -> Unit = {},
-    childLength: Int = 0,
+    childLength: Int? = null,
     search: (String, Boolean) -> Unit,
 ) {
     val alignment = when (

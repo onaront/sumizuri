@@ -12,7 +12,13 @@ internal actual fun openAnkiNote(url: String, failed: () -> Unit) = failed()
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-internal actual fun HoshiView(html: String, script: String?, modifier: Modifier, receive: (String) -> Unit) {
+internal actual fun HoshiView(
+    html: String,
+    script: String?,
+    modifier: Modifier,
+    foreground: Boolean,
+    receive: (String) -> Unit,
+) {
     val latest by rememberUpdatedState(receive)
     var web by remember { mutableStateOf<WebView?>(null) }
     AndroidView(

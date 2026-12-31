@@ -8,4 +8,10 @@ internal actual val hasAnkiMobile = false
 internal actual fun openAnkiNote(url: String, failed: () -> Unit) = failed()
 
 @Composable
-internal actual fun HoshiView(html: String, script: String?, modifier: Modifier, receive: (String) -> Unit) = Unit
+internal actual fun HoshiView(
+    html: String,
+    script: String?,
+    modifier: Modifier,
+    foreground: Boolean,
+    receive: (String) -> Unit,
+) = Unit

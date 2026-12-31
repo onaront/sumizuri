@@ -197,11 +197,9 @@ internal class Study(
                     { if (i == 0) clearLookup() else keep(i) },
                     null, sentence, ::save, mark?.above, target, i,
                     { if (stack.lastIndex > i) keep(i + 1) },
-                    stack
-                        .getOrNull(i + 1)
-                        ?.takeIf { it.second.isNotEmpty() }
-                        ?.first
-                        ?.length ?: 0,
+                    stack.getOrNull(i + 1)?.let { child ->
+                        if (child.second.isEmpty()) 0 else child.first.length
+                    },
                 ) { text, prefix ->
                     keep(i + 1)
                     search(text, prefix)

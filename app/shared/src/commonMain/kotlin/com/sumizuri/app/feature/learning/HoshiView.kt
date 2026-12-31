@@ -20,7 +20,13 @@ internal expect fun openAnkiNote(url: String, failed: () -> Unit)
 internal const val HoshiError = """{"action":"error"}"""
 
 @Composable
-internal expect fun HoshiView(html: String, script: String?, modifier: Modifier, receive: (String) -> Unit)
+internal expect fun HoshiView(
+    html: String,
+    script: String?,
+    modifier: Modifier,
+    foreground: Boolean,
+    receive: (String) -> Unit,
+)
 
 @Composable
 internal fun ColumnScope.HoshiContent(
@@ -31,7 +37,7 @@ internal fun ColumnScope.HoshiContent(
     save: ((Word) -> Unit)?,
     close: () -> Unit,
     clearChildren: () -> Unit,
-    childLength: Int,
+    childLength: Int?,
     export: ((Word) -> Unit)?,
     search: (String, Boolean) -> Unit,
     fallback: @Composable () -> Unit,
@@ -87,9 +93,9 @@ internal fun ColumnScope.HoshiContent(
         val command = when {
             !ready -> null
             !rendered -> script
-            else -> "window.sumizuriHighlight($childLength)"
+            else -> "window.sumizuriHighlight(${childLength ?: 0})"
         }
-        HoshiView(document, command, Modifier.fillMaxWidth().weight(1f)) { raw ->
+        HoshiView(document, command, Modifier.fillMaxWidth().weight(1f), foreground = childLength == null) { raw ->
             if (raw.length > 2048) return@HoshiView
             val message = runCatching { Json.parseToJsonElement(raw).jsonObject }.getOrNull() ?: return@HoshiView
             val action = message["action"].value

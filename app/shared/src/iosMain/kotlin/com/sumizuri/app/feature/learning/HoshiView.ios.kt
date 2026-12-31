@@ -2,8 +2,11 @@
 
 package com.sumizuri.app.feature.learning
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
 import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSURL
@@ -33,8 +36,15 @@ private class Messages(val receive: (String) -> Unit) :
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal actual fun HoshiView(html: String, script: String?, modifier: Modifier, receive: (String) -> Unit) {
+internal actual fun HoshiView(
+    html: String,
+    script: String?,
+    modifier: Modifier,
+    foreground: Boolean,
+    receive: (String) -> Unit,
+) {
     val latest by rememberUpdatedState(receive)
     val web = remember {
         val config = WKWebViewConfiguration()
@@ -61,5 +71,24 @@ internal actual fun HoshiView(html: String, script: String?, modifier: Modifier,
             }
         }
     }
-    UIKitView(factory = { web }, modifier = modifier)
+    // An underlay clears the Compose surface behind the web view. Only the front
+    // entry can overlay the canvas, or it would paint over a nested lookup.
+    val surface = MaterialTheme.colorScheme.surface
+    UIKitView(
+        factory = { web },
+        modifier = modifier,
+        properties = UIKitInteropProperties(placedAsOverlay = foreground),
+        update = {
+            it.backgroundColor = if (foreground) {
+                UIColor.clearColor
+            } else {
+                UIColor(
+                    red = surface.red.toDouble(),
+                    green = surface.green.toDouble(),
+                    blue = surface.blue.toDouble(),
+                    alpha = 1.0,
+                )
+            }
+        },
+    )
 }
