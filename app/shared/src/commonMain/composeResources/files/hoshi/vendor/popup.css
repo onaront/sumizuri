@@ -516,7 +516,7 @@ a {
 }
 
 @media (prefers-color-scheme: light) {
-    
+
     html,
     body {
         --background-color: #fff;
@@ -540,7 +540,7 @@ a {
 }
 
 @media (prefers-color-scheme: dark) {
-    
+
     html,
     body {
         --background-color: #000;
@@ -561,7 +561,7 @@ a {
         --success-color: #75cf54;
         --pronunciation-annotation-color: #ffffff;
     }
-    
+
     .overlay {
         background: #222;
     }

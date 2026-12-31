@@ -33,11 +33,11 @@ function el(tag, props = {}, children = []) {
             element.setAttribute(key, value);
         }
     }
-    
+
     if (children.length) {
         element.append(...children);
     }
-    
+
     return element;
 }
 
@@ -141,7 +141,7 @@ function segmentizeFurigana(reading, readingNormalized, groups, groupsStart) {
     if (groupCount <= 0) {
         return reading.length === 0 ? [] : null;
     }
-    
+
     const group = groups[groupsStart];
     const {isKana, text} = group;
     const textLength = text.length;
@@ -195,7 +195,7 @@ function segmentFurigana(expression, reading) {
     if (!reading || reading === expression) {
         return [[expression, '']];
     }
-    
+
     const groups = [];
     const segmentMatches = expression.match(KANJI_SEGMENT_PATTERN) || [];
     for (const text of segmentMatches) {
@@ -203,14 +203,14 @@ function segmentFurigana(expression, reading) {
         const textNormalized = isKana ? toHiragana(text) : null;
         groups.push({isKana, text, textNormalized});
     }
-    
+
     const readingNormalized = toHiragana(reading);
     const segments = segmentizeFurigana(reading, readingNormalized, groups, 0);
-    
+
     if (segments !== null) {
         return segments.map(seg => [seg.text, seg.reading]);
     }
-    
+
     return [[expression, reading]];
 }
 
@@ -334,7 +334,7 @@ function applyTableStyles(html) {
     const tableStyle = 'table-layout:auto;border-collapse:collapse;';
     const cellStyle = 'border-style:solid;padding:0.25em;vertical-align:top;border-width:1px;border-color:currentColor;';
     const thStyle = 'font-weight:bold;' + cellStyle;
-    
+
     return html
     .replace(/<table(?=[>\s])/g, `<table style="${tableStyle}"`)
     .replace(/<th(?=[>\s])/g, `<th style="${thStyle}"`)
@@ -394,10 +394,10 @@ function constructSingleGlossaryHtml(entryIndex) {
     if (!window.lookupEntries || entryIndex >= window.lookupEntries.length) {
         return {};
     }
-    
+
     const entry = window.lookupEntries[entryIndex];
     const glossaries = {};
-    
+
     let lastDict = null;
     let currentGlossary = '';
     let prevTags = null;
@@ -405,7 +405,7 @@ function constructSingleGlossaryHtml(entryIndex) {
         if (!lastDict) {
             return;
         }
-        
+
         let html = `<div style="text-align: left;" class="yomitan-glossary"><ol>${currentGlossary}</ol>`;
         const css = window.dictionaryStyles?.[lastDict] ?? '';
         if (css) {
@@ -425,7 +425,7 @@ function constructSingleGlossaryHtml(entryIndex) {
         glossaries[lastDict] = html;
         currentGlossary = '';
     };
-    
+
     entry.glossaries.forEach(g => {
         const dictName = g.dictionary;
         const dictChanged = lastDict !== dictName;
@@ -434,14 +434,14 @@ function constructSingleGlossaryHtml(entryIndex) {
             lastDict = dictName;
             prevTags = null;
         }
-        
+
         const tempDiv = document.createElement('div');
         try {
             renderStructuredContent(tempDiv, JSON.parse(g.content), null, dictName, true);
         } catch {
             renderStructuredContent(tempDiv, g.content, null, dictName, true);
         }
-        
+
         const parsedTags = parseTags(g.definitionTags).filter(tag => !NUMERIC_TAG.test(tag));
         const posTags = [...new Set(parsedTags.filter(isPartOfSpeech))].sort();
         const currentTags = JSON.stringify(posTags);
@@ -457,7 +457,7 @@ function constructSingleGlossaryHtml(entryIndex) {
         currentGlossary += `<li data-dictionary="${dictName}"><i>${label}</i> <span>${content}</span></li>`;
         prevTags = currentTags;
     });
-    
+
     flush();
     return glossaries;
 }
@@ -466,27 +466,27 @@ function constructGlossaryHtml(entryIndex) {
     if (!window.lookupEntries || entryIndex >= window.lookupEntries.length) {
         return null;
     }
-    
+
     const entry = window.lookupEntries[entryIndex];
     let glossaryItems = '';
     const styles = {};
     let lastDict = '';
     let prevTags = null;
     let index = 0;
-    
+
     entry.glossaries.forEach(g => {
         const dictName = g.dictionary;
         if (window.excludedDictionaries.includes(dictName)) {
             return;
         }
-        
+
         const tempDiv = document.createElement('div');
         try {
             renderStructuredContent(tempDiv, JSON.parse(g.content), null, dictName, true);
         } catch {
             renderStructuredContent(tempDiv, g.content, null, dictName, true);
         }
-        
+
         index++;
         let label = '';
         const parsedTags = parseTags(g.definitionTags).filter(tag => !NUMERIC_TAG.test(tag));
@@ -502,17 +502,17 @@ function constructGlossaryHtml(entryIndex) {
         else {
             label = tags ? `(${index}, ${tags})` : `(${index})`
         }
-        
+
         const content = applyTableStyles(tempDiv.innerHTML);
         glossaryItems += `<li data-dictionary="${dictName}"><i>${label}</i> <span>${content}</span></li>`;
         prevTags = currentTags;
-        
+
         const css = window.dictionaryStyles?.[dictName];
         if (css && !styles[dictName]) {
             styles[dictName] = css;
         }
     });
-    
+
     let stylesHtml = '';
     for (const [dictName, css] of Object.entries(styles)) {
         const scopedCss = constructDictCss(css, dictName);
@@ -527,7 +527,7 @@ function constructGlossaryHtml(entryIndex) {
     if (window.compactGlossariesAnki) {
         stylesHtml += `<style>${COMPACT_GLOSSARIES_ANKI}</style>`;
     }
-    
+
     return `<div style="text-align: left;" class="yomitan-glossary"><ol>${glossaryItems}</ol>${stylesHtml}</div>`;
 }
 
@@ -535,7 +535,7 @@ function constructFrequencyHtml(frequencies) {
     if (!frequencies || frequencies.length === 0) {
         return '';
     }
-    
+
     let result = '<ul style="text-align: left;">';
     frequencies.forEach(freqGroup => {
         if (!freqGroup?.frequencies?.length) {
@@ -554,7 +554,7 @@ function constructPitchPositionHtml(pitches) {
     if (!pitches?.length) {
         return '';
     }
-    
+
     let result = '<ol>';
     pitches.forEach(pitchGroup => {
         pitchGroup.pitches.forEach(accent => {
@@ -570,7 +570,7 @@ function constructPitchCategories(pitches, reading, rules) {
     if (!pitches?.length) {
         return '';
     }
-    
+
     const verbOrAdj = isVerbOrAdjective(rules);
     const categories = [];
     pitches.forEach(pitchGroup => {
@@ -588,7 +588,7 @@ function constructPitchAccentGraphsHtml(pitches, reading) {
     if (!pitches?.length) {
         return '';
     }
-    
+
     const morae = getKanaMorae(reading);
     const seen = new Set();
     const graphs = [];
@@ -604,7 +604,7 @@ function constructPitchAccentGraphsHtml(pitches, reading) {
             graphs.push(createPronunciationGraph(morae, accent.position).outerHTML);
         });
     });
-    
+
     if (graphs.length === 0) {
         return '';
     }
@@ -635,7 +635,7 @@ function createDefinitionImage(data, dictionary, exporting = false) {
         sizeUnits,
         data: nodeData,
     } = data;
-    
+
     const hasPreferredWidth = (typeof preferredWidth === 'number');
     const hasPreferredHeight = (typeof preferredHeight === 'number');
     const hasDimensions = (hasPreferredWidth || hasPreferredHeight || typeof data.width === 'number' || typeof data.height === 'number');
@@ -649,30 +649,30 @@ function createDefinitionImage(data, dictionary, exporting = false) {
                        preferredWidth :
                        (hasPreferredHeight ? preferredHeight / invAspectRatio : width)
                        );
-    
+
     const node = document.createElement(exporting ? 'span' : 'a');
     node.classList.add('gloss-image-link');
     if (!exporting) {
         node.target = '_blank';
         node.rel = 'noreferrer noopener';
     }
-    
+
     const imageContainer = document.createElement('span');
     imageContainer.classList.add('gloss-image-container');
     node.appendChild(imageContainer);
-    
+
     const aspectRatioSizer = document.createElement('span');
     aspectRatioSizer.classList.add('gloss-image-sizer');
     imageContainer.appendChild(aspectRatioSizer);
-    
+
     const imageBackground = document.createElement('span');
     imageBackground.classList.add('gloss-image-background');
     imageContainer.appendChild(imageBackground);
-    
+
     const overlay = document.createElement('span');
     overlay.classList.add('gloss-image-container-overlay');
     imageContainer.appendChild(overlay);
-    
+
     node.dataset.path = path;
     node.dataset.dictionary = dictionary;
     node.dataset.hasAspectRatio = 'true';
@@ -687,16 +687,16 @@ function createDefinitionImage(data, dictionary, exporting = false) {
     if (typeof sizeUnits === 'string') {
         node.dataset.sizeUnits = sizeUnits;
     }
-    
+
     aspectRatioSizer.style.paddingTop = `${invAspectRatio * 100}%`;
-    
+
     if (typeof border === 'string') { imageContainer.style.border = border; }
     if (typeof borderRadius === 'string') { imageContainer.style.borderRadius = borderRadius; }
     imageContainer.style.width = `${usedWidth}em`;
     if (typeof title === 'string') {
         imageContainer.title = title;
     }
-    
+
     if (!exporting) {
         const imageUrl = window.sumizuriImage(dictionary, path);
         if (shouldRenderDefinitionImageToCanvas(path, appearance, usedWidth, invAspectRatio)) {
@@ -758,13 +758,13 @@ function createDefinitionImageCanvas(imageUrl, alt, onLoad) {
     canvas.classList.add('gloss-image');
     canvas.setAttribute('role', 'img');
     canvas.setAttribute('aria-label', alt);
-    
+
     const sourceImage = new Image();
     sourceImage.addEventListener('load', () => {
         onLoad(canvas, sourceImage);
     }, {once: true});
     sourceImage.src = imageUrl;
-    
+
     return canvas;
 }
 
@@ -779,20 +779,20 @@ function renderDefinitionImageToCanvas(canvas, image, usedWidth, invAspectRatio,
                            maxCanvasSize / Math.max(pixelWidth, pixelHeight),
                            Math.sqrt((maxCanvasSize * maxCanvasSize) / (pixelWidth * pixelHeight))
                            );
-    
+
     canvas.style.width = '100%';
     canvas.style.height = '100%';
     canvas.width = Math.round(pixelWidth * scale);
     canvas.height = Math.round(pixelHeight * scale);
-    
+
     const context = canvas.getContext('2d');
     if (!context) {
         return;
     }
-    
+
     context.clearRect(0, 0, canvas.width, canvas.height);
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    
+
     if (appearance === 'monochrome') {
         context.globalCompositeOperation = 'source-in';
         context.fillStyle = window.matchMedia?.('(prefers-color-scheme: dark)')?.matches ? '#ffffff' : '#000000';
@@ -806,7 +806,7 @@ function getFrequencyHarmonicRank(frequencies) {
     if (!frequencies || frequencies.length === 0) {
         return DEFAULT_HARMONIC_RANK;
     }
-    
+
     const values = [];
     const seenDictionaries = new Set();
     frequencies.forEach(freqGroup => {
@@ -817,12 +817,12 @@ function getFrequencyHarmonicRank(frequencies) {
         if (dictionary) {
             seenDictionaries.add(dictionary);
         }
-        
+
         const firstFreq = freqGroup?.frequencies?.[0];
         if (!firstFreq) {
             return;
         }
-        
+
         const displayValue = firstFreq.displayValue;
         if (displayValue != null) {
             const match = String(displayValue).match(/^\d+/);
@@ -834,17 +834,17 @@ function getFrequencyHarmonicRank(frequencies) {
                 }
             }
         }
-        
+
         const val = firstFreq.value;
         if (val && val > 0) {
             values.push(val);
         }
     });
-    
+
     if (values.length === 0) {
         return DEFAULT_HARMONIC_RANK;
     }
-    
+
     const sumOfReciprocals = values.reduce((sum, val) => sum + (1 / val), 0);
     return String(Math.floor(values.length / sumOfReciprocals));
 }
@@ -863,13 +863,13 @@ async function mineEntry(expression, reading, frequencies, pitches, rules, match
     const pitchPositions = constructPitchPositionHtml(pitches);
     const pitchCategories = constructPitchCategories(pitches, reading, rules);
     const pitchAccentGraphs = constructPitchAccentGraphsHtml(pitches, reading);
-    
+
     if (!audioUrls[idx] && window.audioSources?.length && window.needsAudio) {
         audioUrls[idx] = await fetchAudioUrl(expression, reading || expression);
     }
-    
+
     const audio = audioUrls[idx] || '';
-    
+
     return await webkit.messageHandlers.mineEntry.postMessage({
         expression,
         reading,
@@ -909,7 +909,7 @@ function renderStructuredContent(parent, node, language = null, dictName = null,
         });
         return;
     }
-    
+
     if (Array.isArray(node)) {
         const isStringArray = node.every(item => typeof item === 'string');
         const insideSpan = parent.tagName === 'SPAN';
@@ -924,7 +924,7 @@ function renderStructuredContent(parent, node, language = null, dictName = null,
             parent.appendChild(ul);
             return;
         }
-        
+
         const items = node.map(item =>
                                item?.type === 'structured-content' ? item.content : item
                                );
@@ -940,15 +940,15 @@ function renderStructuredContent(parent, node, language = null, dictName = null,
             parent.appendChild(ul);
             return;
         }
-        
+
         node.forEach(child => renderStructuredContent(parent, child, language, dictName, exporting));
         return;
     }
-    
+
     if (!node || typeof node !== 'object') {
         return;
     }
-    
+
     if (node.type === 'structured-content') {
         const container = document.createElement('span');
         container.classList.add('structured-content');
@@ -956,17 +956,17 @@ function renderStructuredContent(parent, node, language = null, dictName = null,
         renderStructuredContent(container, node.content, language, dictName, exporting);
         return;
     }
-    
+
     if (node.tag === 'img') {
         parent.appendChild(createDefinitionImage(node, dictName, exporting));
         return;
     }
-    
+
     const tagName = node.tag || 'span';
     const element = document.createElement(tagName);
     element.classList.add(`gloss-sc-${tagName}`);
     let nextLanguage = language;
-    
+
     if (node.href) {
         element.setAttribute('href', node.href);
         const isExternal = /^https?:\/\//i.test(node.href);
@@ -984,16 +984,16 @@ function renderStructuredContent(parent, node, language = null, dictName = null,
             }
         };
     }
-    
+
     if (node.title) {
         element.setAttribute('title', node.title);
     }
-    
+
     if (node.lang) {
         element.setAttribute('lang', node.lang);
         nextLanguage = node.lang;
     }
-    
+
     if (node.data) {
         // this is necessary to fix formatting in dicts like daijisen
         for (const [k, v] of Object.entries(node.data)) {
@@ -1001,23 +1001,23 @@ function renderStructuredContent(parent, node, language = null, dictName = null,
             element.setAttribute(`data-sc${isCJK ? '' : '-'}${toKebabCase(k)}`, v);
         }
     }
-    
+
     if (node.style) {
         setStructuredContentElementStyle(element, node.style);
     }
-    
+
     if (node.content) {
         renderStructuredContent(element, node.content, nextLanguage, dictName, exporting);
     }
-    
+
     if (node.colSpan) {
         element.setAttribute('colspan', node.colSpan);
     }
-    
+
     if (node.rowSpan) {
         element.setAttribute('rowspan', node.rowSpan);
     }
-    
+
     if (tagName === 'table') {
         const container = document.createElement('div');
         container.classList.add('gloss-sc-table-container');
@@ -1025,7 +1025,7 @@ function renderStructuredContent(parent, node, language = null, dictName = null,
         parent.appendChild(container);
         return;
     }
-    
+
     parent.appendChild(element);
 }
 
@@ -1179,18 +1179,18 @@ function createPitchHtml(reading, pitchValue, nasalPositions = [], devoicePositi
     const nasalSet = new Set(nasalPositions);
     const devoiceSet = new Set(devoicePositions);
     const container = el('span', { className: 'pronunciation-text' });
-    
+
     for (let i = 0; i < morae.length; i++) {
         const mora = morae[i];
         const isHigh = isMoraPitchHigh(i, pitchValue);
         const isHighNext = isMoraPitchHigh(i + 1, pitchValue);
-        
+
         const moraSpan = el('span', {
             className: 'pronunciation-mora',
             'data-pitch': isHigh ? 'high' : 'low',
             'data-pitch-next': isHighNext ? 'high' : 'low'
         });
-        
+
         if (nasalSet.has(i + 1)) {
             moraSpan.dataset.nasal = 'true';
             const characterInfo = getKanaDiacriticInfo(mora[0]);
@@ -1209,16 +1209,16 @@ function createPitchHtml(reading, pitchValue, nasalPositions = [], devoicePositi
         } else {
             moraSpan.appendChild(document.createTextNode(mora));
         }
-        
+
         if (devoiceSet.has(i + 1)) {
             moraSpan.dataset.devoice = 'true';
             moraSpan.appendChild(el('span', { className: 'pronunciation-devoice-indicator' }));
         }
-        
+
         moraSpan.appendChild(el('span', { className: 'pronunciation-mora-line' }));
         container.appendChild(moraSpan);
     }
-    
+
     return container;
 }
 
@@ -1226,7 +1226,7 @@ function createPitchHtml(reading, pitchValue, nasalPositions = [], devoicePositi
 // https://github.com/yomidevs/yomitan/blob/d9c3c4d09e6ccf62f4e0fa3cd32abef17b5b4084/ext/css/display-pronunciation.css#L101
 function createPronunciationGraph(morae, pitchPositions) {
     const ii = morae.length;
-    
+
     const svgns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(svgns, 'svg');
     svg.setAttribute('xmlns', svgns);
@@ -1234,9 +1234,9 @@ function createPronunciationGraph(morae, pitchPositions) {
     svg.setAttribute('style', 'display:inline-block;vertical-align:middle;height:1.5em;');
     svg.setAttribute('focusable', 'false');
     svg.setAttribute('viewBox', `0 0 ${50 * (ii + 1)} 100`);
-    
+
     if (ii <= 0) { return svg; }
-    
+
     // https://github.com/yomidevs/yomitan/blob/d9c3c4d09e6ccf62f4e0fa3cd32abef17b5b4084/ext/js/display/pronunciation-generator.js#L317
     const createGraphCircle = (style, x, y, radius) => {
         const node = document.createElementNS(svgns, 'circle');
@@ -1246,13 +1246,13 @@ function createPronunciationGraph(morae, pitchPositions) {
         node.setAttribute('r', radius);
         return node;
     };
-    
+
     // https://github.com/yomidevs/yomitan/blob/d9c3c4d09e6ccf62f4e0fa3cd32abef17b5b4084/ext/js/display/pronunciation-generator.js#L290
     const addGraphDot = (x, y) => {
         // pronunciation-graph-dot
         svg.appendChild(createGraphCircle('stroke-width:5;fill:currentColor;stroke:currentColor;', x, y, '15'));
     };
-    
+
     // https://github.com/yomidevs/yomitan/blob/d9c3c4d09e6ccf62f4e0fa3cd32abef17b5b4084/ext/js/display/pronunciation-generator.js#L290
     const addGraphDotDownstep = (x, y) => {
         // pronunciation-graph-dot-downstep1
@@ -1260,7 +1260,7 @@ function createPronunciationGraph(morae, pitchPositions) {
         // pronunciation-graph-dot-downstep2
         svg.appendChild(createGraphCircle('fill:currentColor;', x, y, '5'));
     };
-    
+
     // https://github.com/yomidevs/yomitan/blob/d9c3c4d09e6ccf62f4e0fa3cd32abef17b5b4084/ext/js/display/pronunciation-generator.js#L301
     const addGraphTriangle = (x, y) => {
         const node = document.createElementNS(svgns, 'path');
@@ -1270,13 +1270,13 @@ function createPronunciationGraph(morae, pitchPositions) {
         node.setAttribute('transform', `translate(${x},${y})`);
         svg.appendChild(node);
     };
-    
+
     const path1 = document.createElementNS(svgns, 'path');
     svg.appendChild(path1);
-    
+
     const path2 = document.createElementNS(svgns, 'path');
     svg.appendChild(path2);
-    
+
     const pathPoints = [];
     for (let i = 0; i < ii; ++i) {
         const highPitch = isMoraPitchHigh(i, pitchPositions);
@@ -1290,11 +1290,11 @@ function createPronunciationGraph(morae, pitchPositions) {
         }
         pathPoints.push(`${x} ${y}`);
     }
-    
+
     // pronunciation-graph-line
     path1.setAttribute('style', 'fill:none;stroke-width:5;stroke:currentColor;');
     path1.setAttribute('d', `M${pathPoints.join(' L')}`);
-    
+
     pathPoints.splice(0, ii - 1);
     {
         const highPitch = isMoraPitchHigh(ii, pitchPositions);
@@ -1303,11 +1303,11 @@ function createPronunciationGraph(morae, pitchPositions) {
         addGraphTriangle(x, y);
         pathPoints.push(`${x} ${y}`);
     }
-    
+
     // pronunciation-graph-line-tail
     path2.setAttribute('style', 'fill:none;stroke-width:5;stroke:currentColor;stroke-dasharray:5 5;');
     path2.setAttribute('d', `M${pathPoints.join(' L')}`);
-    
+
     return svg;
 }
 
@@ -1316,7 +1316,7 @@ function createPitchGroup(pitchData, reading) {
     container.appendChild(el('span', { className: 'pitch-dict-label' }, [
         el('span', { className: 'pitch-dict-label-text', textContent: pitchData.dictionary })
     ]));
-    
+
     const list = el('ul', { className: 'pitch-entries' });
     pitchData.pitches.forEach((accent) => {
         const li = el('li');
@@ -1331,7 +1331,7 @@ function createPitchGroup(pitchData, reading) {
         list.appendChild(li);
     });
     container.appendChild(list);
-    
+
     return container;
 }
 
@@ -1340,13 +1340,13 @@ function createTags(entry) {
     const hasDeinflection = deinflectionTrace?.length;
     const hasFrequencies = frequencies?.length;
     const hasPitches = pitches?.length;
-    
+
     if (!hasDeinflection && !hasFrequencies && !hasPitches && !window.showExpressionTags) {
         return null;
     }
-    
+
     const container = el('div', { className: 'entry-tags' });
-    
+
     if (window.showExpressionTags) {
         const exprRow = el('div', { className: 'tag-row expr-tag-row' });
         exprRow.appendChild(el('span', { className: 'expr-tag', textContent: expression }));
@@ -1355,28 +1355,28 @@ function createTags(entry) {
         }
         container.appendChild(exprRow);
     }
-    
+
     if (hasDeinflection) {
         const deinflectionDiv = el('div', { className: 'tag-row' });
         deinflectionTrace.forEach(tag => deinflectionDiv.appendChild(createDeinflectionTag(tag)));
         container.appendChild(deinflectionDiv);
     }
-    
+
     if (hasFrequencies) {
         if (window.harmonicFrequency) {
             const normalRow = el('div', { className: 'tag-row', style: 'display:none' });
             frequencies.forEach(freq => normalRow.appendChild(createFrequencyGroup(freq)));
-            
+
             const harmonicRow = el('div', { className: 'tag-row' });
             harmonicRow.appendChild(createHarmonicFrequencyTag(frequencies));
-            
+
             const toggle = () => {
                 const swap = harmonicRow.style.display !== 'none';
                 harmonicRow.style.display = swap ? 'none' : '';
                 normalRow.style.display = swap ? '' : 'none';
                 requestAnimationFrame(reportButtonRects);
             };
-            
+
             normalRow.addEventListener('click', toggle);
             harmonicRow.addEventListener('click', toggle);
             container.appendChild(harmonicRow);
@@ -1387,7 +1387,7 @@ function createTags(entry) {
             container.appendChild(freqContainer);
         }
     }
-    
+
     if (hasPitches) {
         const pitchContainer = el('div', { className: 'pitch-list' });
         if (window.deduplicatePitchAccents) {
@@ -1406,7 +1406,7 @@ function createTags(entry) {
         }
         container.appendChild(pitchContainer);
     }
-    
+
     return container;
 }
 
@@ -1420,7 +1420,7 @@ async function fetchAudioSources(template, expression, reading) {
         if (data.type !== 'audioSourceList') {
             return [];
         }
-        
+
         return (data.audioSources || []).filter(source => source.url);
     } catch {
         return [];
@@ -1432,7 +1432,7 @@ async function fetchAudioUrl(expression, reading) {
     if (!sources?.length) {
         return null;
     }
-    
+
     for (const source of sources) {
         const entries = await fetchAudioSources(source.url, expression, reading);
         if (entries.length) {
@@ -1451,7 +1451,7 @@ async function fetchAudioList(entryIndex) {
     if (!entry || !sources?.length) {
         return [];
     }
-    
+
     const list = [];
     for (const source of sources) {
         const entries = await fetchAudioSources(source.url, entry.expression, entry.reading);
@@ -1482,7 +1482,7 @@ function playWordAudio(audioUrl) {
     if (!playHandler) {
         return false;
     }
-    
+
     try {
         playHandler.postMessage({
             url: audioUrl,
@@ -1543,7 +1543,7 @@ async function playEntryAudio(entryIndex, sourceIndex = null) {
     const entry = window.lookupEntries?.[entryIndex];
     if (!entry) { return; }
     const audioSlot = getButtonSlots('audio', entryIndex)[0];
-    
+
     if (sourceIndex !== null) {
         audioUrls[entryIndex] = (await fetchAudioList(entryIndex))[sourceIndex]?.url || null;
     } else if (!audioUrls[entryIndex]) {
@@ -1560,7 +1560,7 @@ async function checkDuplicates(entryIndex) {
     if (!entry) {
         return;
     }
-    
+
     if (window.useAnkiConnect && !window.isAnkiConnectReachable) {
         getButtonSlots('mine', entryIndex).forEach(slot => {
             updateButtonSlot(slot, { state: 'default', enabled: false });
@@ -1568,7 +1568,7 @@ async function checkDuplicates(entryIndex) {
         });
         return;
     }
-    
+
     const results = await webkit.messageHandlers.duplicateCheck.postMessage({
         '{expression}': entry.expression,
         '{reading}': entry.reading
@@ -1599,10 +1599,10 @@ async function mineEntryAtIndex(entryIndex, slotIndex) {
     const entry = window.lookupEntries?.[entryIndex];
     if (!entry) { return; }
     const { expression, reading, frequencies, pitches, rules, matched } = entry;
-    
+
     lastSelection = window.getSelection()?.toString() || '';
     getButtonSlots('mine', entryIndex).forEach(slot => updateButtonSlot(slot, { enabled: false }));
-    
+
     await mineEntry(expression, reading, frequencies, pitches, rules, matched, entryIndex, lastSelection, slotIndex);
     await checkDuplicates(entryIndex);
 }
@@ -1620,7 +1620,7 @@ function showNotesAtIndex(entryIndex, slotIndex) {
 function createEntryHeader(entry, idx) {
     const { expression, reading } = entry;
     const header = el('div', { className: 'entry-header' });
-    
+
     const expressionSpan = el('span', { className: 'expression' });
     let needsScroll = false;
     if (reading && reading !== expression) {
@@ -1628,13 +1628,13 @@ function createEntryHeader(entry, idx) {
     } else {
         expressionSpan.append(...wrapKanji(expression));
     }
-    
+
     // empty placeholder to reserve space even when no ruby is present
     if (!expressionSpan.querySelector('rt')) {
         const zwsp = String.fromCharCode(0x200b);
         expressionSpan.appendChild(el('ruby', {}, [zwsp, el('rt', { className: 'hidden', textContent: zwsp })]));
     }
-    
+
     const buttonsContainer = el('div', { className: 'header-buttons' });
     for (let slotIndex = 0; slotIndex < window.cardFormatCount; slotIndex++) {
         const mineSlot = createButtonSlot('mine', idx, slotIndex, false);
@@ -1649,11 +1649,11 @@ function createEntryHeader(entry, idx) {
         }
     }
     checkDuplicates(idx);
-    
+
     if (window.audioSources?.length) {
         buttonsContainer.appendChild(createButtonSlot('audio', idx, null));
     }
-    
+
     header.appendChild(buttonsContainer);
     requestAnimationFrame(reportButtonRects);
     if (needsScroll) {
@@ -1663,7 +1663,7 @@ function createEntryHeader(entry, idx) {
     } else {
         header.appendChild(expressionSpan);
     }
-    
+
     return header;
 }
 
@@ -1672,7 +1672,7 @@ function createGlossarySection(dictName, contents, isFirst, entryIdx) {
     const collapsed = window.collapseMode === 'Collapse All'
     || (window.collapseMode === 'Custom' && window.collapsedDictionaries.includes(dictName));
     details.open = !collapsed || (window.expandFirstDictionary && isFirst);
-    
+
     const summary = el('summary', { className: 'dict-label' });
     summary.appendChild(el('span', { className: 'dict-name', textContent: dictName }));
     let timer = null, longPressed = false;
@@ -1700,10 +1700,10 @@ function createGlossarySection(dictName, contents, isFirst, entryIdx) {
     summary.addEventListener('pointercancel', () => { clearTimeout(timer); });
     summary.addEventListener('click', (e) => e.preventDefault());
     details.appendChild(summary);
-    
+
     const dictWrapper = document.createElement('div');
     dictWrapper.setAttribute('data-dictionary', dictName);
-    
+
     // Inherit the reader theme. Dictionary names are data, never CSS selectors.
     dictWrapper.style.color = 'var(--text-color)';
 
@@ -1715,12 +1715,12 @@ function createGlossarySection(dictName, contents, isFirst, entryIdx) {
             renderStructuredContent(parent, content, null, dictName);
         }
     };
-    
+
     const termTagsRow = createGlossaryTags(termTags);
     if (termTagsRow) {
         dictWrapper.appendChild(termTagsRow);
     }
-    
+
     if (contents.length > 1) {
         const ol = el('ol');
         let prevTags = null;
@@ -1754,7 +1754,7 @@ function createGlossarySection(dictName, contents, isFirst, entryIdx) {
             dictWrapper.appendChild(wrapper);
         });
     }
-    
+
     details.appendChild(dictWrapper);
     return details;
 }
@@ -1794,18 +1794,18 @@ function redirect(count, scrollTop = 0, entries) {
 
 function buildKanjiEntry(data) {
     const entry = el('div', { className: 'entry kanji-entry' });
-    
+
     const header = el('div', { className: 'entry-header' });
     header.appendChild(el('span', { className: 'kanji', textContent: data.character }));
     entry.appendChild(header);
-    
+
     data.entries.forEach(e => {
         const details = el('details', { className: 'glossary-group', open: true });
-        
+
         const summary = el('summary', { className: 'dict-label' });
         summary.appendChild(el('span', { className: 'dict-name', textContent: e.dictName }));
         details.appendChild(summary);
-        
+
         const dictWrapper = el('div', { 'data-dictionary': e.dictName });
         const content = el('div', { className: 'glossary-content' });
         if (e.onyomi) {
@@ -1830,7 +1830,7 @@ function buildKanjiEntry(data) {
         details.appendChild(dictWrapper);
         entry.appendChild(details);
     });
-    
+
     return entry;
 }
 
@@ -1925,7 +1925,7 @@ function layoutMasonry() {
             item.style.visibility = 'visible';
             columnHeights[column] += item.offsetHeight + MASONRY_GAP;
         });
-        
+
         section.style.height = `${Math.max(columnHeights[0], columnHeights[1]) - MASONRY_GAP}px`;
     });
 }
@@ -1966,7 +1966,7 @@ window.renderPopup = function() {
     if (!window.entryCount) {
         return;
     }
-    
+
     (async () => {
         let frameStart = performance.now();
         for (let idx = 0; idx < window.entryCount; idx++) {
@@ -1991,30 +1991,30 @@ window.renderPopup = function() {
             if (!entry) {
                 continue;
             }
-            
+
             if (idx > 0) {
                 container.appendChild(document.createElement('hr'));
             }
-            
+
             const entryDiv = el('div', { className: 'entry' });
             entryDiv.appendChild(createEntryHeader(entry, idx));
-            
+
             if (window.audioEnableAutoplay && window.audioSources?.length && idx === 0) {
                 setTimeout(() => {
                     playEntryAudio(idx);
                 }, 70);
             }
-            
+
             const tags = createTags(entry);
             if (tags) {
                 entryDiv.appendChild(tags);
             }
-            
+
             container.appendChild(entryDiv);
-            
+
             const glossarySections = el('div', { className: 'glossary-sections' });
             entryDiv.appendChild(glossarySections);
-            
+
             const grouped = Object.create(null);
             entry.glossaries.forEach(g => {
                 (grouped[g.dictionary] ??= []).push({
@@ -2023,7 +2023,7 @@ window.renderPopup = function() {
                     termTags: g.termTags
                 });
             });
-            
+
             const dictNames = Object.keys(grouped);
             glossarySections.classList.toggle('single-section', dictNames.length === 1);
             for (let dictIdx = 0; dictIdx < dictNames.length; dictIdx++) {
@@ -2043,7 +2043,7 @@ window.renderPopup = function() {
             }
             observeMasonry(glossarySections);
         }
-        
+
         container.querySelectorAll('.glossary-content ruby').forEach(ruby => {
             ruby.childNodes.forEach(node => {
                 if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) {
@@ -2054,7 +2054,7 @@ window.renderPopup = function() {
             });
         });
     })();
-    
+
     if (window.twoColumnLayout && !document.getElementById('popup-two-column-layout')) {
         const layoutStyle = document.createElement('style');
         layoutStyle.id = 'popup-two-column-layout';
@@ -2073,7 +2073,7 @@ window.renderPopup = function() {
                                    ).join('\n');
         document.body.appendChild(layoutStyle);
     }
-    
+
     if (window.compactGlossaries && !document.getElementById('popup-compact-glossaries')) {
         const glossaryStyle = document.createElement('style');
         glossaryStyle.id = 'popup-compact-glossaries';
@@ -2099,7 +2099,7 @@ window.renderPopup = function() {
         `;
         document.body.appendChild(glossaryStyle);
     }
-    
+
     if (window.compactPitchAccents && !document.getElementById('popup-compact-pitch-accents')) {
         const pitchStyle = document.createElement('style');
         pitchStyle.id = 'popup-compact-pitch-accents';
@@ -2111,14 +2111,14 @@ window.renderPopup = function() {
         `;
         document.body.appendChild(pitchStyle);
     }
-    
+
     if (window.customCSS && !document.getElementById('popup-custom-css')) {
         const customStyle = document.createElement('style');
         customStyle.id = 'popup-custom-css';
         customStyle.textContent = window.customCSS;
         document.body.appendChild(customStyle);
     }
-    
+
     if (container.clickAttached) {
         return;
     }
