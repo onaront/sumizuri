@@ -76,12 +76,15 @@ jobs:
           # Older release tags predate the device OCR workspace.
           build_source=(-project Sumizuri.xcodeproj)
           if [[ -f install-ocr.sh ]]; then
-            # The original 0.7.1 installer also locked the CocoaPods generator version.
-            if [[ "$RELEASE_VERSION" == 0.7.1 ]]; then
-              command -v pod >/dev/null || brew install cocoapods
-              sed -i '' "s/^COCOAPODS: .*/COCOAPODS: $(pod --version)/" Podfile.lock
-            fi
+            # Older installers either pin the generator or restore only Podfile.lock.
+            # Keep its version consistent in this disposable checkout through xcodebuild.
+            command -v pod >/dev/null || brew install cocoapods
+            version=$(pod --version)
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            sed "s/^COCOAPODS: .*/COCOAPODS: $version/" Podfile.lock > Podfile.lock.runner
+            mv Podfile.lock.runner Podfile.lock
             bash install-ocr.sh
+            cmp Podfile.lock Pods/Manifest.lock
             build_source=(-workspace Sumizuri.xcworkspace)
           fi
           xcodebuild "${build_source[@]}" -scheme Sumizuri -configuration Release \
