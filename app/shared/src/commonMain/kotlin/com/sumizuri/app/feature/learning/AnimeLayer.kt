@@ -40,180 +40,196 @@ internal fun AnimeLayer(
     tvRequest: Int = 0,
     tv: Boolean = false,
 ) {
-    val title = state.studyTitle ?: return
     if (state.phase != PlayerPhase.Ready) return
-    val store = LocalAppContainer.current.learning
     key(session, state.episode?.id, state.current?.url) {
-        val scope = rememberCoroutineScope()
-        var anime by remember { mutableStateOf<AnimeStudy?>(null) }
-        var loaded by remember { mutableStateOf(false) }
-        var reload by remember { mutableIntStateOf(0) }
-        LaunchedEffect(reload) {
-            val kind = Kind.Anime.code
-            val settings = runCatching { store.load().settings.forTitle(title, kind) }.getOrNull()
-            loaded = true
-            if (settings?.enabled != true) return@LaunchedEffect
-            val profile = if (tv) settings.profile.copy(hoshi = false) else settings.profile
-            val study = Study(store, scope, title, kind, state.playingName.orEmpty(), profile) {}
-            study.focusDialog = tv
-            study.rememberSearches = !state.privatePlayback
-            val a = AnimeStudy(engine, state, scope, study)
-            anime = a
-            a.autoLoad()
-            if (a.jiten) {
-                study.online = { word ->
-                    try {
-                        a.service.jitenWords(a.options.jiten, word)
-                    } catch (
-                        e: CancellationException,
-                    ) {
-                        throw e
-                    } catch (_: Exception) {
-                        a.status = Res.string.anime_jiten_error
-                        emptyList()
-                    }
-                }
-            }
-            profile.renshuu?.takeIf { it.anime && it.cache.isNotBlank() }?.let {
-                study.mastery = runCatching { store.renshuuVocabulary(it) }.getOrNull()
-            }
-        }
-        var request by remember { mutableIntStateOf(0) }
-        var configure by remember { mutableStateOf(false) }
-        LaunchedEffect(tvRequest, loaded) {
-            if (loaded && request != tvRequest) {
-                request = tvRequest
-                val a = anime
-                if (a != null) a.menu() else configure = true
-            }
-        }
-        fun configured() {
-            configure = false
-            reload++
-        }
-        if (configure) {
-            androidx.compose.ui.window.Dialog(onDismissRequest = ::configured) {
-                Surface {
-                    com.sumizuri.app.feature.settings.learning
-                        .LanguageLearningRoute(::configured)
-                }
-            }
-        }
-        val a = anime ?: return@key
-        DisposableEffect(a) {
-            onDispose {
-                if (session.state.value.current
-                        ?.url == state.current?.url
+        EpisodeStudy(session, state, engine, player, aspect, controls, hidden, room, tvRequest, tv)
+    }
+}
+
+@Composable
+private fun EpisodeStudy(
+    session: PlayerSession,
+    state: SessionState,
+    engine: PlayerEngine,
+    player: PlayerState,
+    aspect: AspectMode,
+    controls: Boolean,
+    hidden: Boolean,
+    room: Dp,
+    tvRequest: Int,
+    tv: Boolean,
+) {
+    val title = state.studyTitle ?: return
+    val store = LocalAppContainer.current.learning
+    val scope = rememberCoroutineScope()
+    var anime by remember { mutableStateOf<AnimeStudy?>(null) }
+    var loaded by remember { mutableStateOf(false) }
+    var reload by remember { mutableIntStateOf(0) }
+    LaunchedEffect(reload) {
+        val kind = Kind.Anime.code
+        val settings = runCatching { store.load().settings.forTitle(title, kind) }.getOrNull()
+        loaded = true
+        if (settings?.enabled != true) return@LaunchedEffect
+        val profile = if (tv) settings.profile.copy(hoshi = false) else settings.profile
+        val study = Study(store, scope, title, kind, state.playingName.orEmpty(), profile) {}
+        study.focusDialog = tv
+        study.rememberSearches = !state.privatePlayback
+        val a = AnimeStudy(engine, state, scope, study)
+        anime = a
+        a.autoLoad()
+        if (a.jiten) {
+            study.online = { word ->
+                try {
+                    a.service.jitenWords(a.options.jiten, word)
+                } catch (
+                    e: CancellationException,
                 ) {
-                    a.restore()
+                    throw e
+                } catch (_: Exception) {
+                    a.status = Res.string.anime_jiten_error
+                    emptyList()
                 }
-                a.close()
             }
         }
-        LaunchedEffect(hidden) {
-            if (hidden) {
-                a.study.clearLookup()
-                a.closePanel()
-                a.stopScan()
+        profile.renshuu?.takeIf { it.anime && it.cache.isNotBlank() }?.let {
+            study.mastery = runCatching { store.renshuuVocabulary(it) }.getOrNull()
+        }
+    }
+    var request by remember { mutableIntStateOf(0) }
+    var configure by remember { mutableStateOf(false) }
+    LaunchedEffect(tvRequest, loaded) {
+        if (loaded && request != tvRequest) {
+            request = tvRequest
+            val a = anime
+            if (a != null) a.menu() else configure = true
+        }
+    }
+    fun configured() {
+        configure = false
+        reload++
+    }
+    if (configure) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = ::configured) {
+            Surface {
+                com.sumizuri.app.feature.settings.learning
+                    .LanguageLearningRoute(::configured)
             }
         }
-        LaunchedEffect(player.caption) { a.record(player.caption, player.positionMs) }
-        LaunchedEffect(player.subtitle) {
-            if (player.subtitle != null && a.primary != null) a.primary = null
-        }
-        val mark = a.study.mark
-        LaunchedEffect(mark == null) { if (a.study.mark == null) a.release() }
-        LaunchedEffect(a.status) {
-            if (a.status != null) {
-                delay(3500)
-                a.status = null
+    }
+    val a = anime ?: return
+    DisposableEffect(a) {
+        onDispose {
+            if (session.state.value.current
+                    ?.url == state.current?.url
+            ) {
+                a.restore()
             }
+            a.close()
         }
-        val replacesCaption = !hidden && a.primary == null && player.caption.isNotBlank()
-        DisposableEffect(engine, replacesCaption) {
-            if (replacesCaption) engine.studyCaptions(true)
-            onDispose { if (replacesCaption) engine.studyCaptions(false) }
+    }
+    LaunchedEffect(hidden) {
+        if (hidden) {
+            a.study.clearLookup()
+            a.closePanel()
+            a.stopScan()
         }
-        if (hidden) return@key
-        Box(Modifier.fillMaxSize()) {
-            if (a.scan != 0) VideoScan(a, aspect)
-            if (a.showCaptions && (a.frame == null || a.live)) {
-                val first = a.primary?.at(player.positionMs) ?: player.caption
-                val second = a.secondary?.at(player.positionMs).orEmpty()
-                val inset = if (controls) room else 0.dp
-                Column(
-                    Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom = inset + 18.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    if (first.isNotBlank() && a.firstStyle.visible) AnimeLine(a, first, a.primary, a.firstStyle)
-                    if (!a.options.secondaryTop && a.secondStyle.visible &&
-                        second.isNotBlank()
-                    ) {
-                        AnimeLine(a, second, a.secondary, a.secondStyle)
-                    }
-                }
-                if (a.options.secondaryTop && a.secondStyle.visible &&
+    }
+    LaunchedEffect(player.caption) { a.record(player.caption, player.positionMs) }
+    LaunchedEffect(player.subtitle) {
+        if (player.subtitle != null && a.primary != null) a.primary = null
+    }
+    val mark = a.study.mark
+    LaunchedEffect(mark == null) { if (a.study.mark == null) a.release() }
+    LaunchedEffect(a.status) {
+        if (a.status != null) {
+            delay(3500)
+            a.status = null
+        }
+    }
+    val replacesCaption = !hidden && a.primary == null && player.caption.isNotBlank()
+    DisposableEffect(engine, replacesCaption) {
+        if (replacesCaption) engine.studyCaptions(true)
+        onDispose { if (replacesCaption) engine.studyCaptions(false) }
+    }
+    if (hidden) return
+    Box(Modifier.fillMaxSize()) {
+        if (a.scan != 0) VideoScan(a, aspect)
+        if (a.showCaptions && (a.frame == null || a.live)) {
+            val first = a.primary?.at(player.positionMs) ?: player.caption
+            val second = a.secondary?.at(player.positionMs).orEmpty()
+            val inset = if (controls) room else 0.dp
+            Column(
+                Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom = inset + 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (first.isNotBlank() && a.firstStyle.visible) AnimeLine(a, first, a.primary, a.firstStyle)
+                if (!a.options.secondaryTop && a.secondStyle.visible &&
                     second.isNotBlank()
                 ) {
-                    Box(
-                        Modifier
-                            .align(
-                                Alignment.TopCenter,
-                            ).safeDrawingPadding()
-                            .padding(top = if (controls) 80.dp else 14.dp),
-                    ) {
-                        AnimeLine(a, second, a.secondary, a.secondStyle)
-                    }
+                    AnimeLine(a, second, a.secondary, a.secondStyle)
                 }
             }
-            if (!tv && (controls || a.scan != 0)) {
-                Row(
+            if (a.options.secondaryTop && a.secondStyle.visible &&
+                second.isNotBlank()
+            ) {
+                Box(
                     Modifier
                         .align(
-                            Alignment.CenterEnd,
+                            Alignment.TopCenter,
                         ).safeDrawingPadding()
-                        .padding(
-                            end = 12.dp,
-                        ).background(Color.Black.copy(alpha = .77f), RoundedCornerShape(18.dp)),
+                        .padding(top = if (controls) 80.dp else 14.dp),
                 ) {
-                    if (a.scanning) CircularProgressIndicator(Modifier.size(24.dp))
-                    if (a.scan != 0) {
-                        TextButton(
-                            a::stopScan,
-                        ) { Text(stringResource(Res.string.anime_stop), color = Color.White) }
-                    }
-                    TextButton(a::menu) { Text(stringResource(Res.string.anime_button), color = Color.White) }
+                    AnimeLine(a, second, a.secondary, a.secondStyle)
                 }
             }
-            if (a.panel) AnimePanel(a, session, player, tv)
-            if (mark != null) {
-                Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { a.study.dismissTop() } })
-            }
-            val card: (
-                (
-                    Word,
-                    String,
-                ) -> Unit
-            )? = if (!a.privateMode && a.options.connect.isNotBlank()) a::card else null
-            CompositionLocalProvider(LocalSceneCard provides card) { a.study.Dialogs() }
-            a.status?.let {
-                Text(
-                    stringResource(it),
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .safeDrawingPadding()
-                        .background(Color.Black)
-                        .padding(10.dp),
-                    color = Color.White,
-                )
+        }
+        if (!tv && (controls || a.scan != 0)) {
+            Row(
+                Modifier
+                    .align(
+                        Alignment.CenterEnd,
+                    ).safeDrawingPadding()
+                    .padding(
+                        end = 12.dp,
+                    ).background(Color.Black.copy(alpha = .77f), RoundedCornerShape(18.dp)),
+            ) {
+                if (a.scanning) CircularProgressIndicator(Modifier.size(24.dp))
+                if (a.scan != 0) {
+                    TextButton(
+                        a::stopScan,
+                    ) { Text(stringResource(Res.string.anime_stop), color = Color.White) }
+                }
+                TextButton(a::menu) { Text(stringResource(Res.string.anime_button), color = Color.White) }
             }
         }
-        NavigationBackHandler(
-            rememberNavigationEventState(NavigationEventInfo.None),
-            isBackEnabled =
-            a.scan != 0 && mark == null && !a.panel,
-        ) { a.stopScan() }
+        if (a.panel) AnimePanel(a, session, player, tv)
+        if (mark != null) {
+            Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { a.study.dismissTop() } })
+        }
+        val card: (
+            (
+                Word,
+                String,
+            ) -> Unit
+        )? = if (!a.privateMode && a.options.connect.isNotBlank()) a::card else null
+        CompositionLocalProvider(LocalSceneCard provides card) { a.study.Dialogs() }
+        a.status?.let {
+            Text(
+                stringResource(it),
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .safeDrawingPadding()
+                    .background(Color.Black)
+                    .padding(10.dp),
+                color = Color.White,
+            )
+        }
     }
+    NavigationBackHandler(
+        rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled =
+        a.scan != 0 && mark == null && !a.panel,
+    ) { a.stopScan() }
 }
 
 internal fun StudyToken.tint(jiten: Boolean) = when {
