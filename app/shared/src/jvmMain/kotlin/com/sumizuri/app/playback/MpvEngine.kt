@@ -153,6 +153,10 @@ class MpvEngine(style: SubtitleStyle = SubtitleStyle()) : PlayerEngine {
         mpv.mpv_set_property_string(here, "pause", "no")
     }
 
+    override fun studyCaptions(active: Boolean) = withMpv { mpv, here ->
+        mpv.mpv_set_property_string(here, "sub-visibility", if (active) "no" else "yes")
+    }
+
     override fun pause() = withMpv { mpv, here -> mpv.mpv_set_property_string(here, "pause", "yes") }
 
     override fun seekTo(positionMs: Long) {
@@ -352,6 +356,7 @@ class MpvEngine(style: SubtitleStyle = SubtitleStyle()) : PlayerEngine {
         val ended = mpv.text(here, "eof-reached") == "yes"
         mutable.update { now ->
             now.copy(
+                caption = if (now.subtitle == null) "" else mpv.text(here, "sub-text").orEmpty(),
                 positionMs = position?.let { (it * 1000).toLong() } ?: now.positionMs,
                 durationMs = length?.let { (it * 1000).toLong() } ?: now.durationMs,
                 bufferedMs = ahead?.let { (it * 1000).toLong() } ?: now.bufferedMs,

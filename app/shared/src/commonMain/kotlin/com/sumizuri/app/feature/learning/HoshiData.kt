@@ -36,6 +36,7 @@ internal suspend fun hoshiPayload(
     dark: Boolean,
     labels: HoshiLabels,
     image: suspend (Long, String) -> ByteArray?,
+    scene: Boolean = false,
 ): String {
     val media = mutableMapOf<String, MutableMap<String, String>>()
     var remaining = 6 * 1024 * 1024
@@ -115,7 +116,7 @@ internal suspend fun hoshiPayload(
                 }
                 put("copy", labels.copy)
                 if (profile.renshuu?.target != null) put("renshuu", labels.renshuu)
-                if (hasAnkiMobile && profile.ankiDeck.isNotBlank()) put("anki", labels.anki)
+                if (scene || (hasAnkiMobile && profile.ankiDeck.isNotBlank())) put("anki", labels.anki)
             }
         }
     }

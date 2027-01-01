@@ -56,6 +56,10 @@ private const val UsualRate = 24f
 
 // Plays video with Media3, which streams the usual files and the adaptive HLS and DASH streams, sends the headers a site wants with every request, and shows the subtitles itself.
 class ExoEngine(context: Context) : PlayerEngine {
+    internal val studying = MutableStateFlow(false)
+    override fun studyCaptions(active: Boolean) {
+        studying.value = active
+    }
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -120,7 +124,10 @@ class ExoEngine(context: Context) : PlayerEngine {
                 override fun onTracksChanged(tracks: Tracks) = readTracks(tracks)
 
                 override fun onCues(cueGroup: CueGroup) {
-                    styled.value = styledLines.now(cueGroup.cues, exo.currentPosition - mutable.value.subtitleDelayMs)
+                    val ass = styledLines.now(cueGroup.cues, exo.currentPosition - mutable.value.subtitleDelayMs)
+                    styled.value = ass
+                    val caption = cueGroup.caption(ass)
+                    mutable.update { it.copy(caption = caption) }
                 }
 
                 override fun onPlayerError(error: PlaybackException) = failed(error)
@@ -373,16 +380,5 @@ class ExoEngine(context: Context) : PlayerEngine {
         mutable.update { it.copy(subtitles = subtitles, audios = audios, subtitle = subtitle, audio = audio) }
         // With other sounds beside it, the video starts with its own until one is picked.
         if (beside.isNotEmpty() && !soundPicked) usualSound?.takeIf { it != audio }?.let(::selectAudio)
-    }
-
-    // The kind of a subtitle file, from the format the source named or else from the end of its address.
-    private fun subtitleMime(address: String): String {
-        val clean = address.substringBefore('?').lowercase()
-        return when {
-            clean.endsWith("vtt") || clean == "webvtt" -> MimeTypes.TEXT_VTT
-            clean.endsWith("ass") || clean.endsWith("ssa") -> MimeTypes.TEXT_SSA
-            clean.endsWith("ttml") || clean.endsWith("xml") -> MimeTypes.APPLICATION_TTML
-            else -> MimeTypes.APPLICATION_SUBRIP
-        }
     }
 }

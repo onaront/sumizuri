@@ -63,6 +63,12 @@ class AvEngine : PlayerEngine {
 
     // Makes what is opened, which takes a moment for a video that comes in several parts, and the sounds that were files of their own.
     private val sources = AvSources()
+    private val captions = AppleCaptions { text -> mutable.update { it.copy(caption = text) } }
+    internal val studying = MutableStateFlow(false)
+    override fun studyCaptions(active: Boolean) {
+        studying.value = active
+        captions.hideOriginal(active)
+    }
     private var opening: Job? = null
     private var beside: List<Pair<Int, PlayerTrack>> = emptyList()
 
@@ -108,8 +114,12 @@ class AvEngine : PlayerEngine {
             while (isActive) {
                 val now = (CMTimeGetSeconds(player.currentTime()).takeIf { it.isFinite() } ?: 0.0) * 1000
                 val at = now.toLong() - mutable.value.subtitleDelayMs
-                val text = if (cues.isEmpty()) null else SubtitleParser.at(cues, at).ifEmpty { null }
+                val text = if (script != null || cues.isEmpty()) null else SubtitleParser.at(cues, at).ifEmpty { null }
                 if (shown.value != text) shown.value = text
+                if (sidecar != null) {
+                    val line = if (script == null) text.orEmpty() else SubtitleParser.at(cues, at)
+                    if (mutable.value.caption != line) mutable.update { it.copy(caption = line) }
+                }
                 val lines = script?.at(at).orEmpty()
                 if (styled.value?.events.orEmpty() != lines) {
                     styled.value = script?.takeIf { lines.isNotEmpty() }?.let { AssNow(it, lines) }
@@ -155,6 +165,7 @@ class AvEngine : PlayerEngine {
         }
         beside = source.sounds
         val item = AVPlayerItem(asset = source.asset)
+        captions.attach(item)
         item.textStyleRules = textRules(looks.value)
         tune(item)
         player.replaceCurrentItemWithPlayerItem(item)
@@ -220,7 +231,7 @@ class AvEngine : PlayerEngine {
                 }
             }
         }
-        mutable.update { it.copy(subtitle = id) }
+        mutable.update { it.copy(subtitle = id, caption = "") }
     }
 
     override fun selectAudio(id: String) {
@@ -312,10 +323,9 @@ class AvEngine : PlayerEngine {
             val bytes = withContext(Dispatchers.Default) { fetchBytes(address, current.headers) }
             if (sidecar != id) return@launch
             val text = bytes?.decodeToString() ?: return@launch
+            cues = SubtitleParser.parse(text)
             if (looks.value.styled && AssScript.looksLike(text)) {
                 script = withContext(Dispatchers.Default) { AssScript.read(text) }
-            } else {
-                cues = SubtitleParser.parse(text)
             }
         }
     }

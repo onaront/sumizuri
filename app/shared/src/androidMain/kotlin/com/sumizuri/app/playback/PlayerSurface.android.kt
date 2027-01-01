@@ -32,6 +32,7 @@ actual fun PlayerSurface(engine: PlayerEngine, aspect: AspectMode, modifier: Mod
         .isNotEmpty()
     var shown by remember { mutableStateOf<PlayerView?>(null) }
     LaunchedEffect(shown) { shown?.let { readAmbient(it, exo) } }
+    val studying by exo.studying.collectAsState()
     val styled by exo.styled.collectAsState()
     val state by exo.state.collectAsState()
     AndroidView(
@@ -59,7 +60,7 @@ actual fun PlayerSurface(engine: PlayerEngine, aspect: AspectMode, modifier: Mod
             }
             view.subtitleView?.let { subtitles ->
                 // Styled lines come through the view as numbers, and are drawn by the app instead.
-                subtitles.visibility = if (styled != null) View.GONE else View.VISIBLE
+                subtitles.visibility = if (styled != null || studying) View.GONE else View.VISIBLE
                 val box = style.background == SubtitleBackground.Box
                 val edge = if (style.background ==
                     SubtitleBackground.Outline
@@ -88,7 +89,7 @@ actual fun PlayerSurface(engine: PlayerEngine, aspect: AspectMode, modifier: Mod
         },
     )
     AssLayer(
-        styled,
+        if (studying) null else styled,
         Size(state.videoWidth.toFloat(), state.videoHeight.toFloat()),
         aspect,
         lifted,

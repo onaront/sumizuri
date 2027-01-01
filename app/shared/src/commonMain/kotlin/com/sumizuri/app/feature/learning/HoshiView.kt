@@ -46,6 +46,7 @@ internal fun ColumnScope.HoshiContent(
         fallback()
         return
     }
+    val scene = LocalSceneCard.current
     val copy = rememberCopyText()
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val labels = HoshiLabels(
@@ -74,11 +75,12 @@ internal fun ColumnScope.HoshiContent(
         fallback()
         return
     }
-    LaunchedEffect(token) {
+    val withScene = scene != null
+    LaunchedEffect(token, withScene) {
         try {
             html = hoshiDocument()
             script = withContext(Dispatchers.Default) {
-                hoshiPayload(token, groups, profile, dark, labels, image)
+                hoshiPayload(token, groups, profile, dark, labels, image, withScene)
             }
             delay(5000)
             if (!rendered) failed = true
@@ -129,7 +131,11 @@ internal fun ColumnScope.HoshiContent(
 
                         "audio" -> playing = audioAddress(profile.audio, word)?.takeUnless { it == playing }
 
-                        "anki" -> if (hasAnkiMobile && profile.ankiDeck.isNotBlank()) {
+                        "anki" -> if (scene !=
+                            null
+                        ) {
+                            scene(word, sentence)
+                        } else if (hasAnkiMobile && profile.ankiDeck.isNotBlank()) {
                             openAnkiNote(ankiNote(profile.ankiDeck, word, sentence)) { ankiFailed = true }
                         }
                     }

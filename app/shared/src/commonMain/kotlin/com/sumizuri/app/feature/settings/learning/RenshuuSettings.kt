@@ -100,6 +100,9 @@ internal fun RenshuuSettings(profile: LearningProfile, model: LearningViewModel)
                             { save(account.copy(novels = it)) },
                             enabled = enabled,
                         )
+                        SwitchSetting(Res.string.anime_mastery, account.anime, {
+                            save(account.copy(anime = it))
+                        }, enabled = enabled)
                         ChoiceSetting(
                             Res.string.renshuu_threshold,
                             listOf(50, 60, 70, 80, 90, 100),

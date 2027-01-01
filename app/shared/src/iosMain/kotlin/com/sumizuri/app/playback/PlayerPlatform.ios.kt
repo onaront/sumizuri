@@ -83,6 +83,7 @@ actual fun PlayerSurface(engine: PlayerEngine, aspect: AspectMode, modifier: Mod
         SmallWindow.comeBack()
         av.wake()
     }
+    val studying by av.studying.collectAsState()
     val cue by av.cue.collectAsState()
     val style by av.style.collectAsState()
     val lifted by av.lift.collectAsState()
@@ -102,14 +103,14 @@ actual fun PlayerSurface(engine: PlayerEngine, aspect: AspectMode, modifier: Mod
             },
         )
         AssLayer(
-            styled,
+            if (studying) null else styled,
             Size(state.videoWidth.toFloat(), state.videoHeight.toFloat()),
             aspect,
             lifted,
             { av.positionNow() - state.subtitleDelayMs },
             Modifier.fillMaxSize(),
         )
-        cue?.let { text ->
+        cue?.takeUnless { studying }?.let { text ->
             val room = style.raise.dp + maxHeight * lifted
             val box = style.background == SubtitleBackground.Box
             BasicText(

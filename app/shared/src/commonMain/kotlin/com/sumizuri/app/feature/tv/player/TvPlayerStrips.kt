@@ -75,6 +75,7 @@ internal class StripCard(
 
 // What the strips of the player can change.
 internal class StripCalls(
+    val study: () -> Unit,
     val onEpisode: (Long) -> Unit,
     val onSubtitle: (String?) -> Unit,
     val onAudio: (String) -> Unit,

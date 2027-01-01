@@ -41,6 +41,8 @@ class UpNext(val episode: EpisodeRef, val left: Int)
 data class SessionState(
     val phase: PlayerPhase = PlayerPhase.Loading,
     val failure: PlayerFailure? = null,
+    val studyTitle: Long? = null,
+    val privatePlayback: Boolean = false,
     val titleName: String = "",
     val episodes: List<EpisodeRef> = emptyList(),
     val index: Int = 0,

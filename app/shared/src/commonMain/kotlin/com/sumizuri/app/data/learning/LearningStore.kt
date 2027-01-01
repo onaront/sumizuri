@@ -243,6 +243,7 @@ class LearningStore(private val path: String) {
         prefix: Boolean,
         titleId: Long? = null,
         kind: Int? = null,
+        remember: Boolean = true,
     ): Pair<String, List<Word>> = access {
         val (base, books) = snapshot()
         val settings = base.forTitle(titleId, kind)
@@ -300,7 +301,7 @@ class LearningStore(private val path: String) {
             }
             if (result.isNotEmpty()) break
         }
-        if (profile.remember && result.isNotEmpty()) {
+        if (remember && profile.remember && result.isNotEmpty()) {
             save(
                 settings
                     .edit {

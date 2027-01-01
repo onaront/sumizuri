@@ -8,6 +8,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.sumizuri.app.data.LocalAppContainer
 import com.sumizuri.app.data.learning.*
+import com.sumizuri.app.data.learning.network.StudyToken
 import com.sumizuri.app.data.model.Kind
 import com.sumizuri.app.feature.reader.ReaderState
 import com.sumizuri.app.feature.reader.lookup.WordPick
@@ -49,6 +50,9 @@ internal class Study(
     var mark by mutableStateOf<WordMark?>(null)
         private set
 
+    var focusDialog = false
+    var rememberSearches = true
+    var online: (suspend (String) -> List<Word>)? = null
     fun clearLookup() {
         job?.cancel()
         stack = emptyList()
@@ -65,7 +69,14 @@ internal class Study(
         stack = stack.take(count)
     }
 
-    fun tap(page: String, block: Bubble, at: Int, above: Boolean, target: LookupAnchor? = null) {
+    fun tap(
+        page: String,
+        block: Bubble,
+        at: Int,
+        above: Boolean,
+        target: LookupAnchor? = null,
+        token: StudyToken? = null,
+    ) {
         val old = mark
         if (old != null && old.page == page && old.block == block && at in old.start until old.end) {
             clearLookup()
@@ -75,7 +86,13 @@ internal class Study(
         clearLookup()
         anchor = target
         mark = WordMark(page, block, start, start + 1, above)
-        if (!pick(block.text, at)) clearLookup()
+        if (token != null) {
+            sentence = block.text
+            mark = WordMark(page, block, token.start, token.end, above)
+            search(token.word.ifBlank { block.text.substring(token.start, token.end) }, false, preserveMark = true)
+        } else if (!pick(block.text, at)) {
+            clearLookup()
+        }
     }
 
     fun pick(text: String, index: Int): Boolean {
@@ -104,12 +121,24 @@ internal class Study(
         }
     }
 
-    private fun search(input: String, prefix: Boolean) {
+    private fun search(input: String, prefix: Boolean) = search(input, prefix, false)
+
+    private fun search(input: String, prefix: Boolean, preserveMark: Boolean) {
         job?.cancel()
         job = run {
-            val result = store.search(input, prefix, title, kind)
-            if (stack.isEmpty()) mark = mark?.let { it.copy(end = it.start + result.first.length) }
+            val result = store.search(input, prefix, title, kind, rememberSearches)
+            if (stack.isEmpty() && !preserveMark) {
+                mark = mark?.let {
+                    it.copy(end = (it.start + result.first.length).coerceAtMost(it.block.text.length))
+                }
+            }
             stack = stack.takeLast(15) + result
+            val extra = online?.invoke(result.first).orEmpty()
+            if (extra.isNotEmpty() &&
+                stack.lastOrNull() == result
+            ) {
+                stack = stack.dropLast(1) + (result.first to (result.second + extra))
+            }
         }
     }
 
@@ -180,8 +209,15 @@ internal class Study(
         val target = anchor
         if (target == null) {
             LookupPopup(
-                words, profile, query, store::image, ::clearLookup,
-                if (stack.size > 1) ::dismissTop else null, sentence, ::save, mark?.above, search = ::search,
+                words, if (focusDialog) profile.copy(hoshi = false) else profile, query, store::image, ::clearLookup,
+                if (stack.size >
+                    1
+                ) {
+                    ::dismissTop
+                } else {
+                    null
+                },
+                sentence, ::save, if (focusDialog) null else mark?.above, search = ::search,
             )
             return
         }

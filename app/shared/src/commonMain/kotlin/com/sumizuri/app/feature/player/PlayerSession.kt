@@ -81,8 +81,7 @@ internal class PlayerSession(
     private val trouble = PlayerTrouble(engine, log, { at -> scope.launch { recover(at) } }) { fail(it) }
     private val servers = ServerFallback()
     private val added = AddedSubtitles(engine, log)
-
-    // Reads the choices, starts watching the engine and opens the episode.
+    val studyTracks get() = added.tracks
     fun start(chapterId: Long) {
         scope.launch {
             usual = prefsRepository.prefs.first()
@@ -188,7 +187,6 @@ internal class PlayerSession(
         scope.launch { added.add(path, name, current, now.playingName)?.let(picks::subtitle) }
     }
 
-    // Keeps the place and lets go of what is watched. The engine is released by whoever made it.
     fun dispose() {
         generation++
         disposed = true
@@ -217,6 +215,7 @@ internal class PlayerSession(
         if (mine != generation) return
         if (here == null) return fail(PlayerFailure(FailureKind.Source, note = Res.string.reader_chapter_gone))
         place = here
+        mutable.update { it.copy(studyTitle = here.titleId, privatePlayback = hidden == true) }
         progress.incognito = hidden == true
         memory.open(here.titleId, hidden == true, usual.perShow)
         refreshPrefs()

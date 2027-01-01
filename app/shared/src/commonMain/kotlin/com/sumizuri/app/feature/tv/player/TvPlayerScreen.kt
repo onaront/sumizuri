@@ -78,6 +78,7 @@ internal fun TvPlayerScreen(session: PlayerSession, engine: PlayerEngine, onClos
     val state by session.state.collectAsStateWithLifecycle()
     val player by engine.state.collectAsStateWithLifecycle()
     val prefs = state.prefs
+    var studyRequest by remember(state.episode?.id) { mutableIntStateOf(0) }
     var controls by remember { mutableStateOf(TvControls.Hidden) }
     // The choice open as a row of cards in place of the buttons.
     var strip by remember { mutableStateOf<Picker?>(null) }
@@ -285,6 +286,10 @@ internal fun TvPlayerScreen(session: PlayerSession, engine: PlayerEngine, onClos
                     onShow = ::show,
                 ),
                 StripCalls(
+                    study = {
+                        hide()
+                        studyRequest++
+                    },
                     onEpisode = { id ->
                         hide()
                         session.openEpisode(id)
@@ -312,6 +317,10 @@ internal fun TvPlayerScreen(session: PlayerSession, engine: PlayerEngine, onClos
                 aim?.let { SeekAim(it, hold.held, thumbnail.takeIf { prefs.seekPictures }) },
             )
         }
+        com.sumizuri.app.feature.learning.AnimeLayer(
+            session, state, engine, player, prefs.aspect, controls != TvControls.Hidden, strip != null,
+            120.dp, studyRequest, true,
+        )
     }
 }
 

@@ -10,6 +10,22 @@ Open **Settings → Language learning** and turn on **Enable language learning**
 
 The catalog downloads English-language [Yomitan editions](https://github.com/yomidevs/jmdict-yomitan) of [EDRDG dictionaries](https://www.edrdg.org/). See **Attribution** under an installed dictionary for its source information. Automatic checks are optional and run when the learning page opens. You can also check a catalog dictionary manually.
 
+## Anime study
+
+1. Enable language learning, install a dictionary, then turn on **Anime study → Look up anime subtitles**. Open an episode and choose **Study** in the player controls. On TV, open **More → Study** and use the remote to select a character in the current lines.
+2. Tap a subtitle to pause and look up a word. Desktop users can also enable hover lookup. Closing the last result resumes an episode that was playing. An episode you paused stays paused.
+3. Use **Primary** or **Secondary** to load text subtitles from the source or a file (SRT, WebVTT, ASS or SSA). Adjust the timing of each file in 100 ms steps. Use **Follow player subtitles** to return to the player’s selected track. Study mode displays plain text and may omit styling and positioning.
+4. Search the transcript and select a line to seek to it. Files opened in Study include the entire transcript. For player subtitles, Study keeps up to 1,000 observed lines in memory for the current video.
+5. For signs, bitmap subtitles or burned-in text, try **Scan frame**. Tap a recognized region to look it up. **Live OCR** repeats while playing. Choose **Stop OCR** to finish. Live outlines can lag behind moving text. Protected video and some streams block frame capture. Choose an OCR engine that accepts images. Mokuro sidecars apply only to manga.
+
+### Optional services for video
+
+- **Jimaku** uses your key to search by title and episode. Automatic loading sends those details when playback starts and requires a unique title and episode file. Use manual search for alternate names or multiple versions.
+- **Renshuu** can color text from your synced vocabulary. Enable **Color anime subtitles and frame text** in the account settings.
+- **Jiten** receives subtitle text, recognized text and lookup queries when enabled. Its vocabulary colors take priority over Renshuu. You can highlight lines containing one new word.
+- **AnkiConnect** sends a Basic note to an existing deck when you choose the action in a lookup. Enter the server address and deck under Anime study. Loopback addresses refer to the device running the player. Use HTTPS for a remote server. The note includes the sentence, episode and time. You can attach the frame and, on Android or desktop, an audio clip when available. Android supports compatible AAC tracks. Desktop needs ffmpeg on the system path. Embedded subtitles and OCR use a short interval around the lookup. Streams requiring authentication or special playback support may produce a note without media.
+- **Privacy**. Upload-based OCR sends video frames or crops to the configured provider, repeatedly during live scanning. Choose local OCR to keep frames on the device. Incognito disables Jimaku, Jiten, remote OCR, automatic lookup history and scene export through AnkiConnect.
+
 ## Local dictionaries and profiles
 
 Use **Import Yomitan ZIP** for version 3 term, kanji, frequency or pitch dictionaries. Each ZIP is installed separately. Cancellation during import rolls back the current dictionary. Replacing a dictionary with the same title preserves profile selections.
@@ -27,7 +43,7 @@ Deleting a dictionary removes it from all learning profiles. SQLite reuses the s
 - **Popup layout** controls the width, opacity, manga window height, color scheme and placement outside manga. The e-ink option uses high contrast.
 - **Pronunciation** starts off disabled. Choosing JapanesePod101 or a custom HTTPS audio endpoint allows **Listen** to request audio for a word. The provider receives the word or reading included in the URL. For a custom provider, use a direct audio URL with `{term}` and/or `{reading}` placeholders. Each value is URL encoded. Avoid credentials in the URL.
 
-Dictionary searches and history stay on this device. The learning database is separate from the library backup. Keep your original ZIPs.
+Local dictionary searches and history stay on this device. The learning database is separate from the library backup. Keep your original ZIPs.
 
 ## Dictionary windows
 

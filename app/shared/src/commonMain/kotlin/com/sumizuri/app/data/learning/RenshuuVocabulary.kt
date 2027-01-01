@@ -14,6 +14,7 @@ data class RenshuuAccount(
     val count: Int = 0,
     val threshold: Int = 70,
     val manga: Boolean = false,
+    val anime: Boolean = false,
     val novels: Boolean = false,
 )
 
@@ -28,6 +29,8 @@ internal class RenshuuVocabulary(private val scores: Map<String, Int>, private v
     private val lengths = scores.keys.groupBy { it.first() }.mapValues { (_, words) ->
         words.map { it.length }.distinct().sortedDescending()
     }
+
+    fun known(term: String): Boolean? = scores[kanaKey(term)]?.let { it >= threshold }
 
     fun spans(text: String): List<MasterySpan> = buildList {
         val key = kanaKey(text)

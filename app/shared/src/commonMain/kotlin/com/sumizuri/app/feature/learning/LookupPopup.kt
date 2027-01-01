@@ -180,6 +180,11 @@ private fun ColumnScope.NativeEntries(
                         audioAddress(profile.audio, word)?.let { address ->
                             AudioControl(address, playing == index) { playing = if (it) index else null }
                         }
+                        LocalSceneCard.current?.let { card ->
+                            TextButton(
+                                { card(word, sentence) },
+                            ) { Text("AnkiConnect") }
+                        }
                         if (save != null) {
                             val saved = profile.saved.any { it.term == word.term && it.reading == word.reading }
                             TextButton({

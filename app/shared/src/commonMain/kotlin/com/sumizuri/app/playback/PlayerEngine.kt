@@ -26,6 +26,9 @@ interface PlayerEngine {
 
     fun selectAudio(id: String)
 
+    // Leave decoding active while the learning overlay draws the current text.
+    fun studyCaptions(active: Boolean) = Unit
+
     // Moves the subtitles or the sound later by some milliseconds, or earlier when below zero.
     fun setSubtitleDelay(ms: Long) = Unit
 

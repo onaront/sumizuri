@@ -27,6 +27,7 @@ import com.sumizuri.app.feature.player.picker.trying
 import com.sumizuri.app.playback.AspectMode
 import com.sumizuri.app.playback.PlayerState
 import com.sumizuri.app.shared.resources.Res
+import com.sumizuri.app.shared.resources.anime_study
 import com.sumizuri.app.shared.resources.player_forget_show
 import com.sumizuri.app.shared.resources.player_group_picture
 import com.sumizuri.app.shared.resources.player_sleep
@@ -61,6 +62,7 @@ internal fun moreCards(state: SessionState, player: PlayerState, calls: StripCal
     val aspect = state.prefs.aspect
     val modes = AspectMode.entries
     return listOfNotNull(
+        StripCard("study", stringResource(Res.string.anime_study), null, false) { calls.study() },
         StripCard("fit", stringResource(Res.string.player_group_picture), stringResource(aspect.label), false) {
             session.picks.fit(modes[(aspect.ordinal + 1) % modes.size])
         },

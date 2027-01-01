@@ -377,6 +377,16 @@ internal fun PlayerScreen(session: PlayerSession, engine: PlayerEngine, onClose:
                     }, session)
                     PlayerLoading(state, player, controls = visible && !small, Modifier.align(Alignment.Center))
                 }
+                com.sumizuri.app.feature.learning.AnimeLayer(
+                    session,
+                    state,
+                    engine,
+                    player,
+                    aspect,
+                    visible,
+                    small || picker != null || failed || logShown,
+                    restRoom,
+                )
             }
         }
     }

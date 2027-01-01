@@ -30,7 +30,13 @@ internal fun LanguageLearningRoute(onBack: () -> Unit) {
     val store = LocalAppContainer.current.learning
     val model = viewModel { LearningViewModel(store) }
     val state = model.state
-    val sections = listOf(Res.string.learn_general, Res.string.learn_dictionaries, Res.string.learn_lookup, Res.string.renshuu).map { stringResource(it) }
+    val sections = listOf(
+        Res.string.learn_general,
+        Res.string.learn_dictionaries,
+        Res.string.learn_lookup,
+        Res.string.renshuu,
+        Res.string.anime_study,
+    ).map { stringResource(it) }
     SettingsPageFrame(
         Res.string.settings_language_learning,
         onBack,
@@ -43,6 +49,7 @@ internal fun LanguageLearningRoute(onBack: () -> Unit) {
             JumpSection(sections[1]) { Dictionaries(state, model) }
             JumpSection(sections[2]) { Lookup(state, model) }
             JumpSection(sections[3]) { RenshuuSettings(state.settings.profile, model) }
+            JumpSection(sections[4]) { AnimeSettings(state.settings, model) }
         } else if (!model.busy) {
             ActionButton(Res.string.learn_retry, model::load)
         }
