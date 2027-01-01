@@ -2,8 +2,7 @@
 <full-backup-content>
     <!-- The backup of the system holds 25 MB, and one byte more stops it whole. Big files are left out, so the library itself always fits. -->
     <exclude domain="database" path="downloads" />
-    <exclude domain="database" path="covers/sumizuri/kept" />
-    <exclude domain="database" path="covers/sumizuri/pages" />
+    <exclude domain="database" path="covers" />
     <exclude domain="database" path="pages" />
     <exclude domain="database" path="local" />
     <exclude domain="database" path="backups" />
