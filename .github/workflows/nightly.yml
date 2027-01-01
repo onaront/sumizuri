@@ -166,7 +166,8 @@ jobs:
           MANGABAKA_CLIENT_ID: ${{ secrets.MANGABAKA_CLIENT_ID || vars.MANGABAKA_CLIENT_ID }}
         run: |
           xcodegen
-          xcodebuild -project Sumizuri.xcodeproj -scheme Sumizuri -configuration Release -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath build \
+          bash install-ocr.sh
+          xcodebuild -workspace Sumizuri.xcworkspace -scheme Sumizuri -configuration Release -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$CODE" \
             SUMIZURI_BUNDLE_ID=com.sumizuri.app.debug SUMIZURI_NAME="Debug Sumizuri" SUMIZURI_ICON=AppIconNightly build
       - name: Pack the .ipa

@@ -111,6 +111,7 @@ kotlin {
             implementation(libs.media3.session)
             // Reads the sounds and pictures a phone has no reader of its own for, such as AC3, DTS and 10 bit H.264.
             implementation(libs.nextlib)
+            implementation(libs.mlkit.japanese)
             implementation(libs.onnxruntime.android)
         }
         commonMain.dependencies {

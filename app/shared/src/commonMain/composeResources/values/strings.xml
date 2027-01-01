@@ -4813,7 +4813,12 @@
     <string name="ocr_engine">OCR engine</string>
     <string name="ocr_apple">Apple Vision</string>
     <string name="ocr_local">On-device models</string>
-    <string name="ocr_automatic">Automatic · Lens first</string>
+    <string name="ocr_automatic">Automatic</string>
+    <string name="ocr_mlkit">Google ML Kit (on device)</string>
+    <string name="ocr_mlkit_hint">ML Kit reads Japanese and Latin text on this device. Images and results stay local during this step. Google collects SDK usage and performance metrics.</string>
+    <string name="ocr_local_auto">Using on-device recognition only. Optionally try Google Lens first with your own key.</string>
+    <string name="ocr_enable_lens">Set up Google Lens</string>
+    <string name="ocr_disable_lens">Stop Lens uploads and keep saved key</string>
     <string name="ocr_lens">Google Lens</string>
     <string name="ocr_hayai">Hayai OCR</string>
     <string name="ocr_mokuro">Mokuro only</string>

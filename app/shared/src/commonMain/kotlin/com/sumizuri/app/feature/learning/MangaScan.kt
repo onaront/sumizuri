@@ -41,7 +41,13 @@ internal fun rememberScan(state: ReaderState, page: Int, study: Study?, translat
     val crop = state.settings.cropBorders && state.mode != ReaderMode.Continuous
     val request = volumeRequest(study.profile.mokuroServer, state.sourceName, segment?.sourceUrl.orEmpty())
     val wantsManga = study.profile.ocr.engine == OcrEngine.Manga
-    val manga = if (wantsManga) LocalAppContainer.current.mangaModels else null
+    val manga = if (wantsManga ||
+        study.profile.ocr.engine == OcrEngine.Automatic
+    ) {
+        LocalAppContainer.current.mangaModels
+    } else {
+        null
+    }
     val readyManga = manga?.state?.collectAsState()?.value == ModelState.Ready
     val queue = remember(pages, study, chapter, state.settings.incognito, crop, request, state.sourceId, readyManga) {
         val archive = if (state.sourceId == LocalSources.MangaId) {
@@ -60,7 +66,7 @@ internal fun rememberScan(state: ReaderState, page: Int, study: Study?, translat
             if (wantsManga && !readyManga) OcrConfig() else study.profile.ocr,
             archive,
             request,
-            manga?.folder,
+            manga?.folder?.takeIf { readyManga },
         )
     }
     DisposableEffect(queue) { onDispose { queue.provider.close() } }

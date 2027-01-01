@@ -291,11 +291,12 @@ jobs:
         run: |
           code=$(echo "$ARGS" | sed -E 's/.*app.versionCode=([0-9]+).*/\1/')
           xcodegen
+          bash install-ocr.sh
           # The free memory and the swap of the Mac once a minute, to see whether the build runs short of memory.
           ( while sleep 60; do echo "memory: $(memory_pressure | tail -1), swap: $(sysctl -n vm.swapusage)"; done ) &
           watch=$!
           status=0
-          xcodebuild -project Sumizuri.xcodeproj -scheme Sumizuri -configuration Release -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath build \
+          xcodebuild -workspace Sumizuri.xcworkspace -scheme Sumizuri -configuration Release -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" MARKETING_VERSION="${VERSION%%-*}" CURRENT_PROJECT_VERSION="$code" build || status=$?
           kill "$watch"
           exit "$status"

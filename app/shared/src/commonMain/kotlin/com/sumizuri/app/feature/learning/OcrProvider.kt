@@ -11,40 +11,33 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okio.Path
 
-internal fun effectiveOcr(config: OcrConfig, incognito: Boolean): OcrConfig = if (config.engine == OcrEngine.Mokuro ||
-    config.engine == OcrEngine.Manga
-) {
-    config
-} else if (incognito || !config.uploadAllowed) {
-    OcrConfig()
-} else {
-    config
+internal fun effectiveOcr(config: OcrConfig, incognito: Boolean): OcrConfig = when {
+    config.engine == OcrEngine.Automatic && (incognito || !config.lensEnabled) -> OcrConfig(OcrEngine.Automatic)
+    config.engine == OcrEngine.MlKit && mlKitOcr == null -> OcrConfig()
+    config.engine == OcrEngine.Lens && (incognito || !config.lensEnabled) -> OcrConfig()
+    config.engine == OcrEngine.Hayai && (incognito || !config.uploadAllowed) -> OcrConfig()
+    else -> config
+}
+
+internal suspend fun tryRecognition(read: suspend () -> List<Bubble>): List<Bubble>? = try {
+    read().takeIf { it.isNotEmpty() }
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (_: Exception) {
+    null
 }
 
 internal suspend fun chooseOcr(
-    engine: OcrEngine,
+    config: OcrConfig,
     lens: suspend () -> List<Bubble>,
     hayai: suspend () -> List<Bubble>,
     local: suspend () -> List<Bubble>,
-): List<Bubble> = when (engine) {
+): List<Bubble> = when (config.engine) {
     OcrEngine.Mokuro -> emptyList()
-
-    OcrEngine.Local, OcrEngine.Manga -> local()
-
+    OcrEngine.Local, OcrEngine.Manga, OcrEngine.MlKit -> local()
     OcrEngine.Hayai -> hayai()
-
     OcrEngine.Lens -> lens()
-
-    OcrEngine.Automatic -> {
-        val first = try {
-            lens()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            null
-        }
-        if (first.isNullOrEmpty()) local() else first
-    }
+    OcrEngine.Automatic -> (if (config.lensEnabled) tryRecognition(lens) else null) ?: local()
 }
 
 internal enum class MangaFallback { Empty, Load, Scan }
@@ -56,10 +49,24 @@ internal class OcrProvider(val config: OcrConfig, private val japanese: Boolean,
     private suspend fun onDevice(
         slices: PageSlices,
         area: Rect?,
+        check: () -> Unit = {},
         report: (MangaFallback) -> Unit = {},
         local: suspend () -> List<Bubble>,
     ): List<Bubble> {
-        if (config.engine == OcrEngine.Manga) {
+        val automatic = config.engine == OcrEngine.Automatic
+        if (automatic || config.engine == OcrEngine.MlKit) {
+            val kit = mlKitOcr
+            if (kit != null) {
+                suspend fun read() = if (area == null) {
+                    kit.page(slices, japanese, check)
+                } else {
+                    kit.recognize(captureArea(area, slices), japanese)
+                }
+                if (!automatic) return read()
+                tryRecognition { read() }?.let { return it }
+            }
+        }
+        if (config.engine == OcrEngine.Manga || (automatic && japanese && folder != null)) {
             var failure = MangaFallback.Load
             try {
                 val result = mangaLock.withLock {
@@ -79,7 +86,17 @@ internal class OcrProvider(val config: OcrConfig, private val japanese: Boolean,
     }
 
     private val remote = lazy { RemoteOcr(config) }
-    val manual get() = config.engine != OcrEngine.Mokuro && (config.engine != OcrEngine.Local || nativeOcr != null)
+    val cacheEngine get() = if (config.engine == OcrEngine.Automatic) {
+        "Automatic2|${config.lensEnabled}|${mlKitOcr != null}|${folder != null}"
+    } else {
+        config.engine.name
+    }
+    val manual get() = when (config.engine) {
+        OcrEngine.Mokuro -> false
+        OcrEngine.Local -> nativeOcr != null
+        OcrEngine.Automatic -> config.lensEnabled || nativeOcr != null || mlKitOcr != null
+        else -> true
+    }
 
     private suspend fun lens(rect: Rect, slices: PageSlices): List<Bubble> {
         val w = slices.first().width * rect.width
@@ -100,10 +117,10 @@ internal class OcrProvider(val config: OcrConfig, private val japanese: Boolean,
     }
 
     suspend fun region(rect: Rect, slices: PageSlices): List<Bubble> = chooseOcr(
-        config.engine,
+        config,
         { lens(rect, slices) },
         { listOfNotNull(hayai(rect, slices)) },
-        { onDevice(slices, rect) { checkNotNull(nativeOcr).recognize(captureArea(rect, slices), japanese) } },
+        { onDevice(slices, rect) { nativeOcr?.recognize(captureArea(rect, slices), japanese).orEmpty() } },
     )
 
     suspend fun page(
@@ -112,7 +129,7 @@ internal class OcrProvider(val config: OcrConfig, private val japanese: Boolean,
         report: (MangaFallback) -> Unit,
         local: suspend () -> List<Bubble>,
     ) = chooseOcr(
-        config.engine,
+        config,
         { scanStrips(slices, check) { lens(it, slices) } },
         {
             val boxes = local()
@@ -121,7 +138,7 @@ internal class OcrProvider(val config: OcrConfig, private val japanese: Boolean,
                 hayai(Rect(box.left, box.top, box.right, box.bottom), slices)
             }
         },
-        { onDevice(slices, null, report, local) },
+        { onDevice(slices, null, check, report, local) },
     )
 
     override fun close() {

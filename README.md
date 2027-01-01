@@ -98,8 +98,8 @@ SideStore and other stores that read AltStore sources take the same link. The ne
 
 #### With Xcode, if you have a Mac
 
-1. Install [XcodeGen](https://github.com/yonaskolb/XcodeGen) and run `xcodegen` in the `iosApp` folder of the code.
-2. Open `Sumizuri.xcodeproj`. Under **Signing & Capabilities**, pick your Apple ID as the team, and change the bundle identifier to one of your own, such as `com.yourname.sumizuri`.
+1. Install [XcodeGen](https://github.com/yonaskolb/XcodeGen) and run `xcodegen && bash install-ocr.sh` in `iosApp`. The script uses CocoaPods to install on-device Japanese OCR.
+2. Open `Sumizuri.xcworkspace`. Under **Signing & Capabilities**, pick your Apple ID as the team, and change the bundle identifier to one of your own, such as `com.yourname.sumizuri`.
 3. Connect the phone, turn on Developer Mode, pick the phone at the top and press Run.
 
 ### Windows
@@ -163,7 +163,7 @@ git clone --recurse-submodules https://github.com/onaront/sumizuri.git
 ./gradlew :app:desktop:packageReleaseDmg         # build the Mac disk image, on a Mac
 ```
 
-The iPhone and iPad app needs a Mac with Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen). Run `xcodegen` in `iosApp`, open `Sumizuri.xcodeproj`, pick a device and run. Xcode builds the Kotlin side through Gradle. With a free Apple ID, choose it under Signing & Capabilities to install on your own phone.
+The iPhone and iPad app needs a Mac with Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen). For a device, run `xcodegen && bash install-ocr.sh` in `iosApp`, open `Sumizuri.xcworkspace`, pick a device and run. For an Apple silicon simulator, regenerate the project with `xcodegen` alone and open `Sumizuri.xcodeproj`. The simulator uses Apple Vision because the bundled ML Kit SDK excludes arm64 simulators. Xcode builds the Kotlin side through Gradle. With a free Apple ID, choose it under Signing & Capabilities to install on your own phone.
 
 Before a pull request, read the [contributing guide](CONTRIBUTING.md) and run `bash scripts/check-repo.sh`. To report a security problem, see the [security policy](SECURITY.md).
 

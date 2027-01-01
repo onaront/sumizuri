@@ -2,7 +2,7 @@ package com.sumizuri.app.data.learning
 
 import kotlinx.serialization.Serializable
 
-enum class OcrEngine { Local, Automatic, Lens, Hayai, Mokuro, Manga }
+enum class OcrEngine { Local, Automatic, Lens, Hayai, Mokuro, Manga, MlKit }
 
 @Serializable
 data class OcrConfig(
@@ -12,11 +12,16 @@ data class OcrConfig(
     val uploadAllowed: Boolean = false,
     val inactiveLensKey: String = "",
 ) {
-    val lensKey get() = if (engine.usesLens) sealedKey else inactiveLensKey
+    val lensKey get() = if (engine.usesLens && sealedKey.isNotEmpty()) sealedKey else inactiveLensKey
+    val lensEnabled get() = engine.usesLens && uploadAllowed && sealedKey.isNotEmpty()
 
-    fun switchTo(next: OcrConfig) = if (next.engine.usesLens) next else next.copy(inactiveLensKey = lensKey)
+    fun switchTo(next: OcrConfig) = if (next.lensEnabled) next else next.copy(inactiveLensKey = lensKey)
 
-    fun forgetLens() = if (engine.usesLens) OcrConfig() else copy(inactiveLensKey = "")
+    fun forgetLens() = when (engine) {
+        OcrEngine.Lens -> OcrConfig()
+        OcrEngine.Automatic -> OcrConfig(OcrEngine.Automatic)
+        else -> copy(inactiveLensKey = "")
+    }
 }
 
 internal val OcrEngine.usesLens get() = this == OcrEngine.Lens || this == OcrEngine.Automatic

@@ -48,7 +48,7 @@ internal fun RecognitionSettings(settings: LearningSettings, model: LearningView
         }
     }
     MokuroServer(settings, model)
-    if (CanRunModels && engine != OcrEngine.Mokuro && engine != OcrEngine.Lens) {
+    if (CanRunModels && engine != OcrEngine.Mokuro && engine != OcrEngine.Lens && engine != OcrEngine.MlKit) {
         val models = LocalAppContainer.current.pageModels
         val state by models.state.collectAsState()
         when (val current = state) {

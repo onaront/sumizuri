@@ -42,6 +42,7 @@ jna = { module = "net.java.dev.jna:jna", version = "5.19.1" }
 # Runs the small models that find and read the words on a manga page.
 onnxruntime = { module = "com.microsoft.onnxruntime:onnxruntime", version.ref = "onnxruntime" }
 onnxruntime-android = { module = "com.microsoft.onnxruntime:onnxruntime-android", version.ref = "onnxruntime" }
+mlkit-japanese = { module = "com.google.mlkit:text-recognition-japanese", version = "16.0.1" }
 qrose = { module = "io.github.alexzhirkevich:qrose", version.ref = "qrose" }
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "composeMultiplatform" }
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "composeMultiplatform" }

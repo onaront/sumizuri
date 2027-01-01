@@ -63,6 +63,7 @@ workflows:
           brew install xcodegen
           cd iosApp
           xcodegen
+          bash install-ocr.sh
       - name: Apply App Store provisioning profiles
         script: |
           set -eu
@@ -72,7 +73,7 @@ workflows:
           set -euo pipefail
           mkdir -p build/ios/logs
           xcode-project build-ipa \
-            --project "$CM_BUILD_DIR/iosApp/Sumizuri.xcodeproj" \
+            --workspace "$CM_BUILD_DIR/iosApp/Sumizuri.xcworkspace" \
             --scheme Sumizuri \
             --config Release \
             --archive-xcargs "COMPILER_INDEX_STORE_ENABLE=NO MARKETING_VERSION=$SUMIZURI_VERSION CURRENT_PROJECT_VERSION=$SUMIZURI_VERSION_CODE" 2>&1 | tee build/ios/logs/build-ipa.log
@@ -130,7 +131,8 @@ workflows:
           brew install xcodegen
           cd iosApp
           xcodegen
-          xcodebuild -project Sumizuri.xcodeproj -scheme Sumizuri -configuration Release -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath build \
+          bash install-ocr.sh
+          xcodebuild -workspace Sumizuri.xcworkspace -scheme Sumizuri -configuration Release -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" MARKETING_VERSION="${RELEASE_VERSION%%-*}" CURRENT_PROJECT_VERSION="$RELEASE_CODE" build
       - name: Pack the .ipa and the store source
         script: |

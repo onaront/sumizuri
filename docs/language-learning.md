@@ -101,13 +101,20 @@ Open **Settings → Language learning → OCR engine**. Each learning profile ha
 | Selection | How text is recognized | What the OCR provider receives |
 | --- | --- | --- |
 | Apple Vision on iOS or On-device models on desktop and Android | Local recognition, the default | Nothing |
-| Automatic · Lens first | Google Lens, then local recognition when Lens fails or returns no text | Page images and manual selections go to Google |
+| Google ML Kit (on device) | Bundled Japanese and Latin recognition on Android and physical iOS devices | SDK metrics only |
+| Automatic | On-device recognition with optional Lens first | Images go to Google only if you enable Lens uploads |
 | Google Lens | Google Lens without local fallback | Page images and manual selections go to Google |
 | Hayai OCR | The local engine finds text regions. Your server reads each crop. Use manual selection when detection misses a region. | Text crops and manual selections go to your server |
 | Manga OCR (on device) | Optional Japanese manga models on iOS 17 and later, with Apple Vision fallback | Model download only, no page images |
 | Mokuro only | Reads matching imported data. Open reader settings → Pages to import it. | Optional server lookup sends series and volume names |
 
-Lens uses an unofficial protocol and requires a key authorized for the Lens endpoint. A generic Google Cloud Vision key is not sufficient. Automatic uses the same credential. On desktop and Android, download the local models for fallback or automatic Hayai crop detection.
+**Automatic** needs no key. On mobile it tries ML Kit first. When a page or selected area returns no text or recognition fails, Japanese profiles on iOS can use installed Manga OCR models, followed by Apple Vision. Android can fall back to downloaded local models for full pages. Desktop relies on the downloaded models for local page scans. A successful scan ends the search, even if it missed some bubbles.
+
+ML Kit processes images on device. Google receives [SDK performance and usage metrics](https://developers.google.com/ml-kit/terms). The app includes the Japanese SDK, so you can select **Google ML Kit (on device)** without a separate model download. To compare engines, reopen the same chapter after changing the engine and try **Scan area** on the same speech bubble.
+
+**Set up Google Lens** in Automatic lets you opt into trying Lens before on-device recognition. Existing profiles that already allowed Automatic uploads keep that setting. **Stop Lens uploads and keep saved key** returns Automatic to local scanning. Selecting Automatic again from another engine always starts locally, even if you saved a key earlier.
+
+Lens uses an unofficial protocol and requires a key authorized for the Lens endpoint. A generic Google Cloud Vision key is not sufficient. On desktop and Android, download the local models for automatic Hayai crop detection.
 
 For Hayai, enter an HTTPS server address and an optional bearer token. The client appends `/v1/ocr` when needed. It posts a JPEG in a multipart field named `image` and accepts a JSON `text` value or the first element of `texts`.
 

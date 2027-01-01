@@ -47,3 +47,5 @@ Thumbs.db
 
 # The Xcode project of the iPhone app is made by XcodeGen, so it is not kept.
 iosApp/Sumizuri.xcodeproj/
+iosApp/Pods/
+iosApp/Sumizuri.xcworkspace/

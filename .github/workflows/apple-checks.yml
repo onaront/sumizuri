@@ -86,7 +86,8 @@ jobs:
         working-directory: iosApp
         run: |
           xcodegen
-          xcodebuild -project Sumizuri.xcodeproj -scheme Sumizuri -configuration Release -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          bash install-ocr.sh
+          xcodebuild -workspace Sumizuri.xcworkspace -scheme Sumizuri -configuration Release -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
       - name: Check that the app is there
         run: ls -l iosApp/build/Build/Products/Release-iphoneos/Sumizuri.app
 

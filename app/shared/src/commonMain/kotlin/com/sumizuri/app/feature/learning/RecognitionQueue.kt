@@ -63,7 +63,7 @@ internal class RecognitionQueue(
 
     private fun key(page: String): String {
         val config = provider.config
-        return recognitionKey(title, chapter, "${config.engine}|${config.endpoint}|$japanese|$page")
+        return recognitionKey(title, chapter, "${provider.cacheEngine}|${config.endpoint}|$japanese|$page")
     }
 
     fun pageAt(index: Int) = if (index in 0 until total) pages.keyOf(index) else null
@@ -236,6 +236,11 @@ internal class RecognitionQueue(
                                     if (native != null) {
                                         native.page(slices, japanese) { context.ensureActive() }
                                     } else {
+                                        if (open == null && engine == OcrEngine.Automatic &&
+                                            mlKitOcr != null
+                                        ) {
+                                            return@page emptyList()
+                                        }
                                         val reader = sight ?: checkNotNull(open).invoke().also { sight = it }
                                         val pixels = PagePixels(slices.map(::PixelRows))
                                         reader.read(pixels) { context.ensureActive() }.mapNotNull { found ->

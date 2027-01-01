@@ -73,7 +73,13 @@ jobs:
           brew install xcodegen
           cd iosApp
           xcodegen
-          xcodebuild -project Sumizuri.xcodeproj -scheme Sumizuri -configuration Release \
+          # Older release tags predate the device OCR workspace.
+          build_source=(-project Sumizuri.xcodeproj)
+          if [[ -f install-ocr.sh ]]; then
+            bash install-ocr.sh
+            build_source=(-workspace Sumizuri.xcworkspace)
+          fi
+          xcodebuild "${build_source[@]}" -scheme Sumizuri -configuration Release \
             -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="${CODE##*=}" build

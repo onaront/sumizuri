@@ -11,6 +11,7 @@ import com.sumizuri.app.data.learning.*
 import com.sumizuri.app.data.learning.network.hayaiUrl
 import com.sumizuri.app.data.learning.network.sealOcrKey
 import com.sumizuri.app.data.translate.models.mangaFolder
+import com.sumizuri.app.feature.learning.mlKitOcr
 import com.sumizuri.app.feature.learning.nativeOcr
 import com.sumizuri.app.shared.resources.*
 import com.sumizuri.app.ui.kit.input.AppTextField
@@ -25,6 +26,7 @@ private fun engineName(engine: OcrEngine): String = stringResource(
         OcrEngine.Lens -> Res.string.ocr_lens
         OcrEngine.Hayai -> Res.string.ocr_hayai
         OcrEngine.Mokuro -> Res.string.ocr_mokuro
+        OcrEngine.MlKit -> Res.string.ocr_mlkit
         OcrEngine.Manga -> Res.string.manga_ocr
     },
 )
@@ -33,18 +35,35 @@ private fun engineName(engine: OcrEngine): String = stringResource(
 internal fun OcrSelection(profile: LearningProfile, model: LearningViewModel) {
     val config = profile.ocr
     var pending by remember(profile.name, config) { mutableStateOf<OcrEngine?>(null) }
-    val engines = OcrEngine.entries.filter { it != OcrEngine.Manga || mangaFolder != null }
+    val engines = OcrEngine.entries.filter {
+        (it != OcrEngine.Manga || mangaFolder != null) && (it != OcrEngine.MlKit || mlKitOcr != null)
+    }
     val selectedEngine = config.engine.takeIf { it in engines } ?: OcrEngine.Local
     ChoiceSetting(Res.string.ocr_engine, engines, selectedEngine, { engineName(it) }) { engine ->
         if (!model.busy) {
             when (engine) {
-                OcrEngine.Local, OcrEngine.Mokuro, OcrEngine.Manga -> model.edit {
+                OcrEngine.Local, OcrEngine.Mokuro, OcrEngine.Manga, OcrEngine.MlKit, OcrEngine.Automatic -> model.edit {
                     it.copy(
                         ocr = it.ocr.switchTo(OcrConfig(engine)),
                     )
                 }
 
                 else -> pending = engine
+            }
+        }
+    }
+    if (mlKitOcr != null && (selectedEngine == OcrEngine.MlKit || selectedEngine == OcrEngine.Automatic)) {
+        Text(stringResource(Res.string.ocr_mlkit_hint))
+    }
+    if (selectedEngine == OcrEngine.Automatic) {
+        if (config.lensEnabled) {
+            TextButton({
+                model.edit { it.copy(ocr = it.ocr.switchTo(OcrConfig(OcrEngine.Automatic))) }
+            }, enabled = !model.busy) { Text(stringResource(Res.string.ocr_disable_lens)) }
+        } else {
+            Text(stringResource(Res.string.ocr_local_auto))
+            TextButton({ pending = OcrEngine.Automatic }, enabled = !model.busy) {
+                Text(stringResource(Res.string.ocr_enable_lens))
             }
         }
     }

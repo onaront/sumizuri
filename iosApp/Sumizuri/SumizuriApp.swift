@@ -9,6 +9,9 @@ struct SumizuriApp: App {
     @StateObject private var bars = ScreenBars.shared
 
     init() {
+        #if !targetEnvironment(simulator)
+        JapaneseOcr.shared.reader = JapaneseTextReader()
+        #endif
         IosApp.shared.widgetsChanged = { WidgetCenter.shared.reloadAllTimelines() }
         IosApp.shared.turnScreen = { SumizuriApp.turnScreen() }
         IosApp.shared.barsChanged = { ScreenBars.shared.hidden = IosApp.shared.barsHidden }
