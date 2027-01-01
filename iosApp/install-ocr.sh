@@ -5,4 +5,13 @@ cd "$(dirname "$0")"
 if ! command -v pod >/dev/null; then
     brew install cocoapods
 fi
-COCOAPODS_DISABLE_STATS=true pod install --deployment
+# Deployment mode compares the generator version too. Keep all dependencies
+# and checksums locked when the runner updates CocoaPods.
+export COCOAPODS_DISABLE_STATS=true
+version=$(pod --version)
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+original=$(mktemp)
+cp Podfile.lock "$original"
+trap 'cat "$original" > Podfile.lock; rm -f "$original"' EXIT
+sed "s/^COCOAPODS: .*/COCOAPODS: $version/" "$original" > Podfile.lock
+pod install --deployment
