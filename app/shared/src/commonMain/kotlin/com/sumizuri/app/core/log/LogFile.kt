@@ -31,7 +31,9 @@ class LogFile(folder: Path, private val inner: LogSink) : LogSink {
     private val fs = FileSystem.SYSTEM
     private val file = folder / FileName
     private val old = folder / OldName
-    private val queue = Channel<String>(Channel.UNLIMITED)
+
+    // A line to write, or null when everything written so far is to go.
+    private val queue = Channel<String?>(Channel.UNLIMITED)
 
     // The file of the run before this one.
     val earlier: Path = folder / EarlierName
@@ -46,7 +48,10 @@ class LogFile(folder: Path, private val inner: LogSink) : LogSink {
         queue.trySend("${Instant.fromEpochMilliseconds(entry.time)} $line")
     }
 
-    override fun clear() = inner.clear()
+    override fun clear() {
+        inner.clear()
+        queue.trySend(null)
+    }
 
     // Waits for a line, gives the next few a moment to come, then writes them together and pushes them to the disk.
     private suspend fun drain() {
@@ -55,15 +60,28 @@ class LogFile(folder: Path, private val inner: LogSink) : LogSink {
         while (true) {
             val batch = mutableListOf(queue.receive())
             delay(BatchWaitMs.milliseconds)
-            while (true) batch += queue.tryReceive().getOrNull() ?: break
+            while (true) {
+                val next = queue.tryReceive()
+                if (next.isFailure) break
+                batch += next.getOrNull()
+            }
+            val cleared = null in batch
             quietly {
-                if (size > MaxBytes) {
-                    out.close()
-                    fs.atomicMove(file, old)
-                    out = fs.appendingSink(file).buffer()
-                    size = 0
+                if (cleared || size > MaxBytes) {
+                    quietly { out.close() }
+                    // The file is opened again also when it could not be moved, so the log goes on.
+                    try {
+                        if (cleared) {
+                            listOf(file, old, earlier).forEach { fs.delete(it, mustExist = false) }
+                        } else {
+                            fs.atomicMove(file, old)
+                        }
+                    } finally {
+                        out = fs.appendingSink(file).buffer()
+                        size = 0
+                    }
                 }
-                for (text in batch) {
+                for (text in batch.subList(batch.lastIndexOf(null) + 1, batch.size).filterNotNull()) {
                     out.writeUtf8(text).writeUtf8("\n")
                     size += text.length + 1
                 }

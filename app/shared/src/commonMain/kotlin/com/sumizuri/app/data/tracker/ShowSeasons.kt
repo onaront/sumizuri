@@ -19,8 +19,8 @@ class ShowSeason(val key: String, val number: Int?, val mark: SeasonMark, privat
 }
 
 // A number at the end of a name, for the trackers that number a season with no word for it, such as Overlord II or Overlord 2.
-private val Ending = Regex("(?i)\\s(ii|iii|iv|vi|[2-9])$")
-private val Roman = mapOf("ii" to 2, "iii" to 3, "iv" to 4, "vi" to 6)
+private val Ending = Regex("(?i)\\s(ii|iii|iv|v|vi|vii|viii|ix|[2-9])$")
+private val Roman = mapOf("ii" to 2, "iii" to 3, "iv" to 4, "v" to 5, "vi" to 6, "vii" to 7, "viii" to 8, "ix" to 9)
 
 // The seasons of a show in their order. Apart says that each season counts its episodes from one again, so one number stands for a different episode in each.
 class ShowSeasons(val list: List<ShowSeason>, val apart: Boolean) {

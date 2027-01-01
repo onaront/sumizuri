@@ -7,6 +7,8 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCAction
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import platform.Foundation.*
 import platform.UIKit.*
@@ -23,7 +25,10 @@ private var holding: Closer? = null
 // Opens the site over the app and waits until the person closes it, so they can pass the check of the site by hand.
 @OptIn(BetaInteropApi::class, ExperimentalForeignApi::class)
 class IosChallengeSolver : ChallengeSolver {
-    override suspend fun solve(url: String) {
+    // One check is passed at a time, so a second one never takes the place of the page a person is in.
+    private val showing = Mutex()
+
+    override suspend fun solve(url: String) = showing.withLock {
         val done = CompletableDeferred<Unit>()
         withContext(Dispatchers.Main) {
             val top = topViewController()

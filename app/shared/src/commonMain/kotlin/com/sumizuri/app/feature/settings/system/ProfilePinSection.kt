@@ -93,9 +93,9 @@ internal fun ProfilePinSection(lock: ProfileLock) {
             scope.launch { code = lock.setPin(it) }
         }
 
-        PinStep.BeforeChange -> CurrentPinDialog(lock, close) { step = PinStep.New }
+        PinStep.BeforeChange -> CurrentPinDialog(lock::waitLeft, lock::check, close) { step = PinStep.New }
 
-        PinStep.BeforeRemove -> CurrentPinDialog(lock, close) {
+        PinStep.BeforeRemove -> CurrentPinDialog(lock::waitLeft, lock::check, close) {
             close()
             scope.launch { lock.removePin() }
         }

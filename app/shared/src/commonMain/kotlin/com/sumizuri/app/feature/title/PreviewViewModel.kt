@@ -51,6 +51,9 @@ class PreviewViewModel(
     private var showingVolumes = false
     private var saving = false
 
+    // The last asking of the source, which a newer one takes the place of.
+    private var loading: Job? = null
+
     private val mutableState = MutableStateFlow(
         TitleState(entry.asTitle(installed.kind, installed.id), installed.name, loading = true, preview = true),
     )
@@ -122,7 +125,8 @@ class PreviewViewModel(
 
     fun onRefresh() {
         mutableState.update { it.copy(loading = true, error = null, challengeUrl = null) }
-        viewModelScope.launch { load() }
+        loading?.cancel()
+        loading = viewModelScope.launch { load() }
     }
 
     // Saves the entry with the chapters read so far, then tells the caller the id of the saved title.
@@ -130,9 +134,11 @@ class PreviewViewModel(
         if (saving || mutableState.value.loading) return
         saving = true
         viewModelScope.launch {
-            val id = library.addFromSource(installed.id, installed.kind, entry, chapters)
-            keepHidden(id)
-            saving = false
+            val id = try {
+                library.addFromSource(installed.id, installed.kind, entry, chapters).also { keepHidden(it) }
+            } finally {
+                saving = false
+            }
             onSaved(id)
         }
     }
@@ -144,22 +150,25 @@ class PreviewViewModel(
         if (saving || mutableState.value.loading) return
         saving = true
         viewModelScope.launch {
-            val id = library.addFromSource(installed.id, installed.kind, entry, chapters, inLibrary = false)
-            keepHidden(id)
-            val volumeEntry = volumeEntry()
-            val chapterId = if (volumeList != null && volumeEntry != null) {
-                library.applyDetails(id, entry)
-                VolumeViews.remember(id, true)
-                library.chapterIdOf(
-                    library.addFromSource(installed.id, installed.kind, volumeEntry, volumeList, inLibrary = false),
-                    picked.url,
-                )
-            } else {
-                library.chapterIdOf(id, picked.url)
+            val (id, chapterId) = try {
+                saveToRead(picked.url, volumeList)
+            } finally {
+                saving = false
             }
-            saving = false
             if (chapterId != null) onOpen(id, chapterId)
         }
+    }
+
+    // Saves the title without putting it in the library, and gives its id with the one of the chapter at the address.
+    private suspend fun saveToRead(url: String, volumeList: List<SourceChapter>?): Pair<Long, Long?> {
+        val id = library.addFromSource(installed.id, installed.kind, entry, chapters, inLibrary = false)
+        keepHidden(id)
+        val volumeEntry = volumeEntry()
+        if (volumeList == null || volumeEntry == null) return id to library.chapterIdOf(id, url)
+        library.applyDetails(id, entry)
+        VolumeViews.remember(id, true)
+        val saved = library.addFromSource(installed.id, installed.kind, volumeEntry, volumeList, inLibrary = false)
+        return id to library.chapterIdOf(saved, url)
     }
 
     // Turns the list between the chapters and the volumes of the title. The volumes are asked of the source the first time.
@@ -172,7 +181,8 @@ class PreviewViewModel(
             return
         }
         mutableState.update { it.copy(loading = true, error = null, challengeUrl = null, volumeSwitch = true) }
-        viewModelScope.launch { load() }
+        loading?.cancel()
+        loading = viewModelScope.launch { load() }
     }
 
     // The same title by volume, as the source names it.

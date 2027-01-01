@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- The backup of the system holds 25 MB, and one byte more stops it whole. Big files are left out, so the library itself always fits. -->
+    <exclude domain="database" path="downloads" />
+    <exclude domain="database" path="covers/sumizuri/kept" />
+    <exclude domain="database" path="covers/sumizuri/pages" />
+    <exclude domain="database" path="pages" />
+    <exclude domain="database" path="local" />
+    <exclude domain="database" path="backups" />
+    <exclude domain="database" path="subtitle-fonts" />
+    <exclude domain="file" path="profiles/downloads" />
+    <exclude domain="file" path="profiles/covers" />
+    <exclude domain="file" path="profiles/pages" />
+    <exclude domain="file" path="profiles/backups" />
+    <exclude domain="file" path="local" />
+    <exclude domain="external" path="." />
+    <!-- Sign ins and the settings of the network are locked with a key that never leaves this phone, and the cookies of sites belong to it too. -->
+    <exclude domain="file" path="sync.json" />
+    <exclude domain="file" path="network.json" />
+    <exclude domain="file" path="log.txt" />
+    <exclude domain="file" path="log-old.txt" />
+    <exclude domain="file" path="log-last-run.txt" />
+    <exclude domain="root" path="app_webview" />
+</full-backup-content>

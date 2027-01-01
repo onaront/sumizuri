@@ -10,7 +10,16 @@ data class SyncParts(
     val settings: Boolean,
     val sources: Boolean = true,
     val lists: Boolean = true,
-)
+) {
+    // Whether something syncs now that did not then.
+    fun addsTo(then: SyncParts): Boolean = listOf(
+        progress to then.progress,
+        shelves to then.shelves,
+        settings to then.settings,
+        sources to then.sources,
+        lists to then.lists,
+    ).any { (now, before) -> now && !before }
+}
 
 // The kinds of value a conflict can be about, as the details page names them.
 object ConflictKind {

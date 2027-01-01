@@ -173,3 +173,11 @@ internal fun rememberTitleFocus(url: String?, picked: Pair<Float, Float>?): Cove
     val found by rememberCoverFocus(url)
     return remember(found, picked) { picked?.let { (x, y) -> CoverFocus(x, y, found?.aspect ?: UsualAspect) } ?: found }
 }
+
+// What the posters of the seasons of a title are looked up by: whether it is kept in the library, the name of the show, and the name and the number of each season by its key.
+internal data class SeasonAsk(
+    val keep: Boolean,
+    val show: String,
+    val names: Map<String, String>,
+    val numbers: Map<String, Int>,
+)

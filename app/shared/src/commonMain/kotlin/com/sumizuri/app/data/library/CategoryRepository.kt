@@ -1,5 +1,6 @@
 package com.sumizuri.app.data.library
 
+import androidx.room3.withWriteTransaction
 import com.sumizuri.app.data.db.AppDatabase
 import com.sumizuri.app.data.db.category.CategoryEntity
 import com.sumizuri.app.data.db.category.TitleCategoryEntity
@@ -129,7 +130,7 @@ class CategoryRepository(private val db: AppDatabase) {
         db.categories().setLook(id, icon?.name.orEmpty(), hidden, most)
 
     // Puts the shelves in the order of the ids.
-    suspend fun reorder(ids: List<Long>) {
+    suspend fun reorder(ids: List<Long>) = db.withWriteTransaction {
         ids.forEachIndexed { order, shelf -> db.categories().setOrder(shelf, order) }
     }
 

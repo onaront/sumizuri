@@ -293,13 +293,20 @@ class TitleViewModel(
     // Asks the source again for the list that is shown.
     fun onRefresh() = refreshList(listId.value)
 
+    // Counts the lists asked for, so an answer that comes after a newer one was asked says nothing about it.
+    private var asked = 0
+
     private fun refreshList(id: Long) {
         loading.value = true
         error.value = null
+        val turn = ++asked
         viewModelScope.launch {
-            error.value = sync.refresh(id)
-            loading.value = false
-            if (error.value == null) {
+            val failed = sync.refresh(id)
+            if (turn == asked) {
+                error.value = failed
+                loading.value = false
+            }
+            if (failed == null) {
                 sync.fillDates(id)
                 if (id == titleId) other.refreshBehind(viewModelScope) { listId.value }
             }
@@ -386,11 +393,3 @@ class TitleViewModel(
         viewModelScope.launch { focus.clear(titleId) }
     }
 }
-
-// What the posters of the seasons of a title are looked up by: whether it is kept in the library, the name of the show, and the name and the number of each season by its key.
-private data class SeasonAsk(
-    val keep: Boolean,
-    val show: String,
-    val names: Map<String, String>,
-    val numbers: Map<String, Int>,
-)

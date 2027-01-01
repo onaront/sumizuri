@@ -71,10 +71,17 @@ fun SecurityRoute(onBack: () -> Unit) {
     val searchHistory by container.searchHistory.on.collectAsStateWithLifecycle(true)
     var pinDialog by remember { mutableStateOf(false) }
     var noSystemLock by remember { mutableStateOf(false) }
+    // What is done once the PIN of now was typed, so nobody who finds the app open can take its lock away.
+    var afterPin by remember { mutableStateOf<(() -> Unit)?>(null) }
     // The lock of the phone is asked for once before it is turned on, so it is known to work.
     val confirm = rememberSystemUnlock(stringResource(Res.string.lock_prompt)) {
         lock.unlock()
         scope.launch { lock.setOn(true) }
+    }
+    val turnOff: () -> Unit = { scope.launch { lock.setOn(false) } }
+    val confirmOff = rememberSystemUnlock(stringResource(Res.string.lock_prompt)) {
+        lock.unlock()
+        turnOff()
     }
     SettingsPageFrame(Res.string.settings_security, onBack, subtitle = Res.string.settings_security_hint) {
         SettingsSection(
@@ -84,7 +91,14 @@ fun SecurityRoute(onBack: () -> Unit) {
             padded {
                 SwitchSetting(Res.string.lock_on, prefs.on, { on ->
                     when {
-                        !on -> scope.launch { lock.setOn(false) }
+                        !on && DeviceUnlock.usesSystem && DeviceUnlock.available() -> {
+                            lock.onPrompt()
+                            confirmOff()
+                        }
+
+                        !on && !DeviceUnlock.usesSystem && prefs.hasPin -> afterPin = turnOff
+
+                        !on -> turnOff()
 
                         !DeviceUnlock.usesSystem -> pinDialog = true
 
@@ -122,10 +136,7 @@ fun SecurityRoute(onBack: () -> Unit) {
                                 Res.string.lock_change_pin,
                             ),
                             leading = { SettingIcon(Icons.Outlined.Password) },
-                            onClick = {
-                                pinDialog =
-                                    true
-                            },
+                            onClick = { if (prefs.hasPin) afterPin = { pinDialog = true } else pinDialog = true },
                         )
                     }
                 }
@@ -173,6 +184,12 @@ fun SecurityRoute(onBack: () -> Unit) {
             }
             // Titles for older readers can be left out everywhere they show.
             padded { AgeLimitChoice() }
+        }
+    }
+    afterPin?.let { next ->
+        CurrentPinDialog(lock::waitLeft, lock::open, { afterPin = null }) {
+            afterPin = null
+            next()
         }
     }
     if (pinDialog) {

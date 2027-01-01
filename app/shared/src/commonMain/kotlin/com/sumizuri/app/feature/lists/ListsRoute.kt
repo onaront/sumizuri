@@ -139,7 +139,7 @@ fun ListsRoute(onBack: () -> Unit, onOpen: (Long) -> Unit) {
 
         ListsWindow.New -> EditListDialog("", "", { name, about ->
             viewModel.onCreate(name, about) { made ->
-                newNotice = made.notice()
+                newNotice = made.notice().takeIf { made !is MakeResult.Made }
                 if (made is MakeResult.Made) close()
             }
         }, {

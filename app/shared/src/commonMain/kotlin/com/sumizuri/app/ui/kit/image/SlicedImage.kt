@@ -42,7 +42,7 @@ fun SlicedImage(
     // Drawn over the picture, told where in the room it sits.
     front: (DrawScope.(Rect) -> Unit)? = null,
 ) {
-    val width = slices.first().width
+    val width = slices.firstOrNull()?.width ?: return
     val height = slices.sumOf { it.height }
     val ratio = width.toFloat() / height
     val density = LocalDensity.current

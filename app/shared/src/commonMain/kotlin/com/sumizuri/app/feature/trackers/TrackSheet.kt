@@ -233,6 +233,8 @@ private fun LinkEditor(tracker: TrackerId, link: TrackerLinkEntity, onDismiss: (
     var removing by remember { mutableStateOf(false) }
     var removeProblem by remember { mutableStateOf<TrackerProblem?>(null) }
     var setting by remember { mutableStateOf(false) }
+    // Counts on from the last tap, so quick taps all count before the saved number is back.
+    var count by remember(link.progress) { mutableStateOf(link.progress) }
     val change: (String, Int, Int) -> Unit = { status, progress, score ->
         scope.launch {
             sync.change(link, status, progress, score)
@@ -269,17 +271,13 @@ private fun LinkEditor(tracker: TrackerId, link: TrackerLinkEntity, onDismiss: (
                     trailing = {
                         Row {
                             IconButton(
-                                { change(link.status, link.progress - 1, link.score) },
-                                enabled =
-                                link.progress > 0,
+                                { change(link.status, --count, link.score) },
+                                enabled = count > 0,
                             ) { Icon(Icons.Outlined.Remove, null) }
                             IconButton(
-                                { change(link.status, link.progress + 1, link.score) },
-                                enabled =
-                                link.remoteTotal == null || link.progress < link.remoteTotal,
-                            ) {
-                                Icon(Icons.Outlined.Add, null)
-                            }
+                                { change(link.status, ++count, link.score) },
+                                enabled = link.remoteTotal == null || count < link.remoteTotal,
+                            ) { Icon(Icons.Outlined.Add, null) }
                         }
                     },
                 )

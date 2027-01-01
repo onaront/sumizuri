@@ -28,18 +28,18 @@ private object RecentPageLists {
     private const val MaxLists = 12
     private val lists = LinkedHashMap<String, Pair<Long, List<ReaderPage>>>()
 
-    fun get(url: String): List<ReaderPage>? {
-        val (at, pages) = lists[url] ?: return null
+    fun get(key: String): List<ReaderPage>? {
+        val (at, pages) = lists[key] ?: return null
         if (nowMillis() - at > KeepMs) {
-            lists.remove(url)
+            lists.remove(key)
             return null
         }
         return pages
     }
 
-    fun put(url: String, pages: List<ReaderPage>) {
-        lists.remove(url)
-        lists[url] = nowMillis() to pages
+    fun put(key: String, pages: List<ReaderPage>) {
+        lists.remove(key)
+        lists[key] = nowMillis() to pages
         while (lists.size > MaxLists) lists.remove(lists.keys.first())
     }
 }
@@ -53,7 +53,9 @@ internal suspend fun loadChapterPages(
     books: Boolean = true,
     name: String? = null,
 ): ChapterLoad {
-    RecentPageLists.get(url)?.let { return ChapterLoad.Pages(it) }
+    // Two sources can use the same short address for different chapters.
+    val key = "$sourceId|$url"
+    RecentPageLists.get(key)?.let { return ChapterLoad.Pages(it) }
     val pages = when (val result = source.pages(SourceChapter(url = url, title = ""), books)) {
         is SourceResult.Err -> return ChapterLoad.Failed(
             ReaderMessage.Detail(result.error.message),
@@ -68,7 +70,7 @@ internal suspend fun loadChapterPages(
     if (shown.isEmpty()) return ChapterLoad.Failed(ReaderMessage.Fixed(Res.string.reader_no_pages))
     // The note is not kept, so the chapter opens once the account can read it.
     lockNoteOf(name, shown)?.let { return ChapterLoad.Failed(ReaderMessage.Locked(it)) }
-    RecentPageLists.put(url, shown)
+    RecentPageLists.put(key, shown)
     return ChapterLoad.Pages(shown)
 }
 

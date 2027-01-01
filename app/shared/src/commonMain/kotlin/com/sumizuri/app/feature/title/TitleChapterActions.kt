@@ -53,10 +53,8 @@ class TitleChapterActions internal constructor(
     fun onDownloadSelected() {
         val picked = look.value.selected
         val ordered = state().ordered.map { it.id }.filter { it in picked }
-        scope.launch {
-            downloads.queue(listId.value, ordered)
-            onClearSelection()
-        }
+        onClearSelection()
+        scope.launch { downloads.queue(listId.value, ordered) }
     }
 
     // The picked episodes that can still be saved in a quality of choice, in the order they are watched.
@@ -70,10 +68,8 @@ class TitleChapterActions internal constructor(
 
     fun onRemoveSelectedDownloads() {
         val picked = look.value.selected.toList()
-        scope.launch {
-            downloads.remove(picked)
-            onClearSelection()
-        }
+        onClearSelection()
+        scope.launch { downloads.remove(picked) }
     }
 
     fun onDownloadAll(unreadOnly: Boolean) {
@@ -105,19 +101,17 @@ class TitleChapterActions internal constructor(
 
     fun onMarkSelected(read: Boolean) {
         val ids = look.value.selected
+        onClearSelection()
         scope.launch {
             library.marks.setReadMany(listId.value, ids, read)
             if (read) auto.onMarkedRead(listId.value, ids)
-            onClearSelection()
         }
     }
 
     fun onBookmarkSelected(bookmarked: Boolean) {
         val ids = look.value.selected
-        scope.launch {
-            library.marks.setBookmarkedMany(ids, bookmarked)
-            onClearSelection()
-        }
+        onClearSelection()
+        scope.launch { library.marks.setBookmarkedMany(ids, bookmarked) }
     }
 
     // Marks everything that is read before the furthest chapter picked, season by season, so a later season counts the ones before it too. Copies of that chapter are left as they are.
@@ -128,10 +122,10 @@ class TitleChapterActions internal constructor(
             .takeWhile { it.id != top.id }
             .filterNot { it.number == top.number && it.season == top.season }
             .map { it.id }
+        onClearSelection()
         scope.launch {
             library.marks.setReadMany(listId.value, ids, true)
             auto.onMarkedRead(listId.value, ids)
-            onClearSelection()
         }
     }
 }

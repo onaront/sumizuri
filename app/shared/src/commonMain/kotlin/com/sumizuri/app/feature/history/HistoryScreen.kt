@@ -66,6 +66,7 @@ internal fun HistoryScreen(state: HistoryState, calls: HistoryCalls) {
     val undo = stringResource(Res.string.undo)
     val prefs = state.prefs
     val grid = prefs.style.isGrid
+    val groups = remember(state.items, grid, state.now) { groupByHeading(state.items, grid, state.now) }
     val showSearch = !state.library.collapsibleSearch || searchOpen || state.query.isNotEmpty()
 
     // Takes the items out of the history and offers to bring them back.
@@ -96,7 +97,7 @@ internal fun HistoryScreen(state: HistoryState, calls: HistoryCalls) {
                     if (state.loaded && state.items.isEmpty()) {
                         fullSpan("empty") { Text(stringResource(Res.string.history_empty), Modifier.animateItem().entrance().fillMaxWidth().padding(32.dp), color = MaterialTheme.colorScheme.outline) }
                     }
-                    for ((heading, group) in groupByHeading(state.items, grid, state.now)) {
+                    for ((heading, group) in groups) {
                         feedHeading(heading, group, !grid, onMarkAllRead = null)
                         feed(group, prefs.style, prefs.rowStyle, !grid, FeedAction.Remove, calls.onOpenTitle, ::remove)
                     }

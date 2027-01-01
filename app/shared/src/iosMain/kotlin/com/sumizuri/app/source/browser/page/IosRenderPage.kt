@@ -7,6 +7,7 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import platform.Foundation.*
@@ -72,7 +73,7 @@ class IosRenderPage private constructor(private val web: WKWebView) : RenderPage
         try {
             done.await()
         } finally {
-            withContext(Dispatchers.Main) { if (watcher.loading === done) watcher.loading = null }
+            withContext(NonCancellable + Dispatchers.Main) { if (watcher.loading === done) watcher.loading = null }
         }
         // Cloudflare answers the first load with a redirect that may look like a failure, and the caller waits it out.
         val error = watcher.loadError
@@ -116,7 +117,8 @@ class IosRenderPage private constructor(private val web: WKWebView) : RenderPage
 }
 
 private fun jsonOf(value: Any?): String {
-    if (value == null || value is NSNull) return "null"
+    // A value JSON has no word for, such as a date or the result of dividing by zero, would end the app here.
+    if (value == null || value is NSNull || !NSJSONSerialization.isValidJSONObject(listOf(value))) return "null"
     val data =
         NSJSONSerialization.dataWithJSONObject(value, NSJSONWritingFragmentsAllowed, error = null) ?: return "null"
     return data.asText() ?: "null"

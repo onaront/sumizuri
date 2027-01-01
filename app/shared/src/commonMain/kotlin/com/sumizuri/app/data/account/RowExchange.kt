@@ -23,6 +23,8 @@ internal data class RowBase(
     val extras: JsonObject? = null,
     val print: Long? = null,
     val repos: Set<String>? = null,
+    // What synced then, or null when it was not written down.
+    val parts: SyncParts? = null,
 )
 
 // The rows fetched in one sync by key, the newest of each, with the number of the last change fetched and the newest number of the library.

@@ -272,7 +272,7 @@ private fun AppContent(container: AppContainer, windowBar: (@Composable () -> Un
             // Back closes the top page, and on a tab other than the first one it goes to that tab first. A back gesture of the system moves the top page with the finger, and one given up lets the page slide back.
             val backState = rememberNavigationEventState(NavigationEventInfo.None)
             val pageBack = remember { PageBack() }
-            NavigationBackHandler(backState, isBackEnabled = place.top != null || place.tab != home, onBackCancelled = pageBack::cancel) {
+            NavigationBackHandler(backState, isBackEnabled = container.lock.closed() == false && (place.top != null || place.tab != home), onBackCancelled = pageBack::cancel) {
                 if (place.top != null) navigation.pop() else navigation.select(home)
             }
             var shortcutsOpen by remember { mutableStateOf(false) }

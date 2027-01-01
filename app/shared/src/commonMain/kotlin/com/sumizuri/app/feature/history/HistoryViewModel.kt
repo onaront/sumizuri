@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.seconds
 
 // The choices made on the page itself, which are not kept between runs.
@@ -46,6 +47,7 @@ class HistoryViewModel(
     private val look = MutableStateFlow(Look())
 
     // When each chapter in the list was read, so a removal can be taken back with the same times.
+    @Volatile
     private var times = emptyMap<Long, Long>()
 
     // The times of the last removal.

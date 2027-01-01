@@ -73,7 +73,7 @@ class ReaderViewModel(
     private var loadJob: Job? = null
 
     private val places = PlaceKeeper(library, auto, viewModelScope)
-    private var appending = false
+    private var appendJob: Job? = null
 
     // The chapters whose next chapter was asked for early already.
     private val readAhead = mutableSetOf<Long>()
@@ -97,7 +97,6 @@ class ReaderViewModel(
     // Called each time the reader is shown. The model outlives the page, so it forgets the last visit and reads the saved place again.
     fun open() {
         places.start()
-        appending = false
         mutableState.value = ReaderState()
         chapterList?.cancel()
         settingsJob?.cancel()
@@ -182,6 +181,9 @@ class ReaderViewModel(
 
     private fun startLoad(work: suspend () -> Unit) {
         loadJob?.cancel()
+        // A chapter still being added belongs to the scroll that is let go here.
+        appendJob?.cancel()
+        appendJob = null
         loadJob = viewModelScope.launch { work() }
     }
 
@@ -237,15 +239,8 @@ class ReaderViewModel(
     fun onNearEnd() {
         val now = mutableState.value
         val next = now.segments.lastOrNull()?.nextId ?: return
-        if (appending || !now.settings.inlineNext || now.mode != ReaderMode.Continuous) return
-        appending = true
-        viewModelScope.launch {
-            try {
-                append(next)
-            } finally {
-                appending = false
-            }
-        }
+        if (appendJob?.isActive == true || !now.settings.inlineNext || now.mode != ReaderMode.Continuous) return
+        appendJob = viewModelScope.launch { append(next) }
     }
 
     private suspend fun append(id: Long) {
@@ -259,7 +254,7 @@ class ReaderViewModel(
             ?: return
         mutableState.update {
             // Pictures and words do not mix in one scroll.
-            if (hasWords(loaded.pages) != it.isText) return@update it
+            if (hasWords(loaded.pages) != it.isText || it.segments.any { s -> s.chapterId == here.id }) return@update it
             it.copy(
                 pages = it.pages + loaded.pages,
                 segments = it.segments + segmentOf(here, it.pages.size, loaded.pages.size, base),

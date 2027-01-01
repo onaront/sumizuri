@@ -14,6 +14,7 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 // What is said when the system ended the page.
@@ -79,7 +80,7 @@ class AndroidRenderPage private constructor(private val webView: WebView) : Rend
         try {
             done.await()
         } finally {
-            withContext(Dispatchers.Main) { if (loading === done) loading = null }
+            withContext(NonCancellable + Dispatchers.Main) { if (loading === done) loading = null }
         }
         // Cloudflare answers the first load with a redirect that may look like a failure, and the caller waits it out.
         val error = loadError

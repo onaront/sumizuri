@@ -32,6 +32,8 @@
 
     <application
             android:allowBackup="true"
+            android:dataExtractionRules="@xml/backup_rules_new"
+            android:fullBackupContent="@xml/backup_rules"
             android:enableOnBackInvokedCallback="true"
             android:name=".SumizuriApplication"
             android:icon="@mipmap/ic_launcher"

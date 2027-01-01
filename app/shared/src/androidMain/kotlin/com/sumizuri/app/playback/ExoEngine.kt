@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import okio.Path.Companion.toPath
+import java.net.ProxySelector
 import kotlin.time.Duration.Companion.milliseconds
 
 // How often the position is read while a video plays, in milliseconds.
@@ -53,6 +54,13 @@ private const val SettleMs = 500L
 
 // The pictures in a second of a video that does not say.
 private const val UsualRate = 24f
+
+// The client every video shares, so an episode does not leave its connections and threads behind.
+private val SharedClient by lazy { OkHttpClient() }
+
+// The way through the network can change between two episodes, so it is asked for again.
+private fun siteClient(): OkHttpClient =
+    SharedClient.newBuilder().proxySelector(ProxySelector.getDefault() ?: SharedClient.proxySelector).build()
 
 // Plays video with Media3, which streams the usual files and the adaptive HLS and DASH streams, sends the headers a site wants with every request, and shows the subtitles itself.
 class ExoEngine(context: Context) : PlayerEngine {
@@ -175,7 +183,7 @@ class ExoEngine(context: Context) : PlayerEngine {
         // Sites go through OkHttp with their headers, and a saved episode is read from its files.
         val sites = DefaultDataSource.Factory(
             appContext,
-            OkHttpDataSource.Factory(OkHttpClient()).setDefaultRequestProperties(media.headers),
+            OkHttpDataSource.Factory(siteClient()).setDefaultRequestProperties(media.headers),
         )
         // An episode in a picked folder has no path, so each of its files is asked of the system by its address there.
         val factory = ResolvingDataSource.Factory(sites) { spec ->

@@ -1,11 +1,15 @@
 package com.sumizuri.app.playback.hls
 
+import com.sumizuri.app.core.quietly
 import com.sumizuri.app.data.download.fileAddress
+import com.sumizuri.app.data.text.nowMillis
 import com.sumizuri.app.playback.fetchPlaylist
 import com.sumizuri.app.source.model.SourceVideo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okio.ByteString.Companion.encodeUtf8
 import okio.FileSystem
+import okio.Path
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -77,10 +81,23 @@ private suspend fun keyed(url: String, headers: Map<String, String>, key: ByteAr
         }
     }
     if (!safe) return null
-    val file = KeyedFolder / "${address.hashCode().toUInt()}.m3u8"
+    return keptForPlayer(KeyedFolder, address, "m3u8", lines.joinToString("\n"))
+}
+
+// How long a file made for the player is kept, longer than anybody watches one episode.
+private const val KeptMs = 24 * 60 * 60 * 1000L
+
+// Writes a small file made for the player, named after what it came from, clears the ones of earlier days, and gives its address.
+internal suspend fun keptForPlayer(folder: Path, from: String, ending: String, text: String): String {
+    val system = FileSystem.SYSTEM
+    val file = folder / "${from.encodeUtf8().sha256().hex()}.$ending"
     withContext(Dispatchers.Default) {
-        FileSystem.SYSTEM.createDirectories(KeyedFolder)
-        FileSystem.SYSTEM.write(file) { writeUtf8(lines.joinToString("\n")) }
+        system.createDirectories(folder)
+        for (old in system.list(folder)) {
+            val written = system.metadataOrNull(old)?.lastModifiedAtMillis ?: continue
+            if (nowMillis() - written > KeptMs) quietly { system.delete(old) }
+        }
+        system.write(file) { writeUtf8(text) }
     }
     return fileAddress(file.toString())
 }

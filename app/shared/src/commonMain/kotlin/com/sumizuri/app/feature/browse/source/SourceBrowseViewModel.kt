@@ -2,6 +2,7 @@ package com.sumizuri.app.feature.browse.source
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sumizuri.app.core.log.AppLog
 import com.sumizuri.app.data.library.LibraryRepository
 import com.sumizuri.app.data.library.recognize
 import com.sumizuri.app.data.local.LocalImport
@@ -24,6 +25,7 @@ import com.sumizuri.app.source.model.SourceEntry
 import com.sumizuri.app.source.repo.InstalledSource
 import com.sumizuri.app.source.valueOrNull
 import com.sumizuri.app.ui.kit.input.PickedFile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
@@ -220,7 +222,13 @@ class SourceBrowseViewModel(
         job = viewModelScope.launch { load(page + 1) }
     }
 
-    fun onRetry() = reload()
+    // Asks again for the page that failed, so what is there already stays.
+    fun onRetry() {
+        job?.cancel()
+        job = viewModelScope.launch { load(pageToRetry()) }
+    }
+
+    private fun pageToRetry(): Int = if (mutableState.value.entries.isEmpty()) 1 else page + 1
 
     // Adds an entry to the library from its cover, with its details and chapters when the source gives them, without opening it. One that is saved or being added already is left alone.
     fun onQuickAdd(entry: SourceEntry) {
@@ -278,13 +286,17 @@ class SourceBrowseViewModel(
     // Brings picked files into the folder of a local source and lists its titles again.
     fun onImport(files: List<PickedFile>) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                importLocalFiles(
-                    mutableState.value.source.id,
-                    files.map {
-                        LocalImport(it.name, it.path, it.temporary)
-                    },
-                )
+            try {
+                withContext(Dispatchers.IO) {
+                    importLocalFiles(
+                        mutableState.value.source.id,
+                        files.map { LocalImport(it.name, it.path, it.temporary) },
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                AppLog.warn("local", "the picked files could not be brought in, ${error.message}")
             }
             reload()
         }
@@ -297,7 +309,7 @@ class SourceBrowseViewModel(
         job?.cancel()
         job = viewModelScope.launch {
             solver.solve(url)
-            load(1)
+            load(pageToRetry())
         }
     }
 
@@ -349,7 +361,7 @@ class SourceBrowseViewModel(
                     // A page with nothing new ends the list, which also stops a source that repeats its last page.
                     current.copy(
                         entries = current.entries + fresh,
-                        moved = current.moved + moved,
+                        moved = if (number == 1) moved else current.moved + moved,
                         loading = false,
                         hasMore = fresh.isNotEmpty(),
                         repeated = number > 1 && fresh.isEmpty() && result.value.isNotEmpty(),

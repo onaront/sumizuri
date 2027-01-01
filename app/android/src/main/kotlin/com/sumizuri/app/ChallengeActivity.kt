@@ -12,10 +12,13 @@ import kotlinx.coroutines.CompletableDeferred
 
 // A screen with the site in a WebView, so a person can pass a bot check the hidden browser could not. Its cookies are the ones the hidden browser uses, so the clearance counts for it. Back goes back in the page first and leaves when there is nowhere to go.
 class ChallengeActivity : ComponentActivity() {
+    private var page: WebView? = null
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val web = WebView(this)
+        page = web
         web.layoutParams =
             ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         web.settings.javaScriptEnabled = true
@@ -37,9 +40,12 @@ class ChallengeActivity : ComponentActivity() {
         intent.getStringExtra(EXTRA_URL)?.let(web::loadUrl)
     }
 
+    // Turning the phone also ends this screen, and then it comes back at once and the person goes on.
     override fun onDestroy() {
         super.onDestroy()
-        waiting?.complete(Unit)
+        page?.destroy()
+        page = null
+        if (isFinishing) waiting?.complete(Unit)
     }
 
     companion object {

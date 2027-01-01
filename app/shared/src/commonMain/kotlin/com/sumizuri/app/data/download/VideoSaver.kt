@@ -81,7 +81,9 @@ internal suspend fun saveVideo(
             delay(SlowWindowMs.milliseconds)
             val sent = meter.bytes - before
             before = meter.bytes
-            if (sent < SlowBytesPerSecond * SlowWindowMs / 1000 && !restedLately(meter.url, SlowWindowMs)) {
+            if (!meter.small && sent < SlowBytesPerSecond * SlowWindowMs / 1000 &&
+                !restedLately(meter.url, SlowWindowMs)
+            ) {
                 throw TooSlow("${hostOf(video.url)} sent ${sent / 1024} KB in ${SlowWindowMs / 1000} s")
             }
         }
@@ -166,8 +168,8 @@ private class SavingVideo(
         val (playlist, parts) = localPlaylist(text, mediaUrl, "v")
         val sound = dash?.sound?.playlist?.let { localPlaylist(it, video.url, "a") }
             ?: soundUrl?.let { url -> localPlaylist(textAt(url, headers), url, "a") }
-        val all = parts + sound?.second.orEmpty() + subtitles.map { it.first }
-        withContext(Dispatchers.IO) { kept.start(mark("parts", all.size)) }
+        val all = parts + sound?.second.orEmpty()
+        withContext(Dispatchers.IO) { kept.start(mark("parts", all.size + subtitles.size)) }
         var bytes = 0L
         fetchAll(all, headers, kept, atOnce, meter) { done, size ->
             bytes += size
@@ -181,7 +183,7 @@ private class SavingVideo(
             fs.write(folder / "index.m3u8") { writeUtf8(playlist) }
             sound?.let { fs.write(folder / "audio.m3u8") { writeUtf8(it.first) } }
         }
-        return SavedVideo("index.m3u8", subtitles.map { it.second }, sound?.let { "audio.m3u8" }, moreSounds())
+        return SavedVideo("index.m3u8", saveSubtitles(), sound?.let { "audio.m3u8" }, moreSounds())
     }
 
     // A video that is one file, with its sound when that is kept apart from the picture, and its subtitles.
@@ -197,10 +199,30 @@ private class SavingVideo(
         // What came may be a playlist, and then its sound is found with it.
         if (playlistIn(name) != null) return SavedVideo(name)
         val beside = sound?.let { saveSound(it, "a") { bytes -> progress(1, parts, before + bytes) } }
-        fetchAll(subtitles.map { it.first }, headers, kept, atOnce, meter) { _, _ -> }
+        val lines = saveSubtitles()
         val more = moreSounds()
         progress(parts, parts, maxOf(meter.bytes, before))
-        return SavedVideo(name, subtitles.map { it.second }, beside, more)
+        return SavedVideo(name, lines, beside, more)
+    }
+
+    // The subtitles that could be saved. One that cannot is left out, as the episode plays without it.
+    private suspend fun saveSubtitles(): List<SavedTrack> {
+        meter.small = true
+        try {
+            return subtitles.mapNotNull { (part, track) ->
+                try {
+                    fetchAll(listOf(part), headers, kept, 1, meter) { _, _ -> }
+                    track
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Throwable) {
+                    AppLog.warn("downloads", "left out the subtitles ${track.label}, ${error.message}")
+                    null
+                }
+            }
+        } finally {
+            meter.small = false
+        }
     }
 
     // The words of a file when it is a playlist, or null when it is a video.

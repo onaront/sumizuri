@@ -100,11 +100,15 @@ internal fun PlayerGestureLayer(
                                 engine.setSpeed(holdSpeed)
                                 show(Hud(Icons.Rounded.FastForward, speedText(holdSpeed) + "×"), keep = true)
                             }
-                            tryAwaitRelease()
-                            job.cancel()
-                            if (held) {
-                                engine.setSpeed(before)
-                                hideSoon()
+                            // The speed goes back also when the hold is cut off, as when the screen turns.
+                            try {
+                                tryAwaitRelease()
+                            } finally {
+                                job.cancel()
+                                if (held) {
+                                    engine.setSpeed(before)
+                                    hideSoon()
+                                }
                             }
                         },
                         onTap = { tap() },

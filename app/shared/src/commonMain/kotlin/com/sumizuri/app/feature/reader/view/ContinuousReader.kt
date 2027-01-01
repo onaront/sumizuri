@@ -98,7 +98,7 @@ fun ContinuousReader(state: ReaderState, view: ReaderView, onOpenChapter: (Long)
         // Work for pages the reader has gone well past is called off, so it neither holds up the pages it comes to nor pushes them out of the cache.
         val reading = HashMap<Int, Job>()
         val probing = HashMap<Int, Job>()
-        snapshotFlow {
+        val looking = snapshotFlow {
             (
                 list.layoutInfo.visibleItemsInfo
                     .firstOrNull()
@@ -108,41 +108,48 @@ fun ContinuousReader(state: ReaderState, view: ReaderView, onOpenChapter: (Long)
                     .lastOrNull()
                     ?.index ?: 0
                 )
-        }.collect { (first, lastShown) ->
-            val near = (first - Behind - 1)..(lastShown + Ahead + 1)
-            reading.dropFar(near, read)
-            probing.dropFar(near, asked)
-            val ready = (lastShown + 1..lastShown + ReadAhead) + (first - 1 downTo first - ReadBehind)
-            for (index in ready) {
-                val item = state.pages.getOrNull(index) ?: continue
-                val url = item.imageUrl ?: continue
-                if (!read.add(index)) continue
-                reading[index] = launch {
-                    readPage(
-                        context,
-                        url,
-                        state.imageHeaders,
-                        settings.quality.maxWidth,
-                        item.descramble,
-                        ahead = true,
-                    )?.let { slices ->
-                        shapes[index] = slices.sumOf { it.height }.toFloat() / slices.first().width
+        }
+        try {
+            looking.collect { (first, lastShown) ->
+                val near = (first - Behind - 1)..(lastShown + Ahead + 1)
+                reading.dropFar(near, read)
+                probing.dropFar(near, asked)
+                val ready = (lastShown + 1..lastShown + ReadAhead) + (first - 1 downTo first - ReadBehind)
+                for (index in ready) {
+                    val item = state.pages.getOrNull(index) ?: continue
+                    val url = item.imageUrl ?: continue
+                    if (!read.add(index)) continue
+                    reading[index] = launch {
+                        readPage(
+                            context,
+                            url,
+                            state.imageHeaders,
+                            settings.quality.maxWidth,
+                            item.descramble,
+                            ahead = true,
+                        )?.let { slices ->
+                            shapes[index] = slices.sumOf { it.height }.toFloat() / slices.first().width
+                        }
+                    }
+                }
+                val wanted = (lastShown + 1..lastShown + Ahead) + (first - 1 downTo first - Behind)
+                for (index in wanted) {
+                    val url = state.pages.getOrNull(index)?.imageUrl ?: continue
+                    if (index in shapes || index in read || !asked.add(index)) continue
+                    probing[index] = launch {
+                        probeAspect(
+                            context,
+                            url,
+                            state.imageHeaders,
+                            ahead = true,
+                        )?.let { shapes[index] = it.toFloat() }
                     }
                 }
             }
-            val wanted = (lastShown + 1..lastShown + Ahead) + (first - 1 downTo first - Behind)
-            for (index in wanted) {
-                val url = state.pages.getOrNull(index)?.imageUrl ?: continue
-                if (index in shapes || index in read || !asked.add(index)) continue
-                probing[index] = launch {
-                    probeAspect(
-                        context,
-                        url,
-                        state.imageHeaders,
-                        ahead = true,
-                    )?.let { shapes[index] = it.toFloat() }
-                }
-            }
+        } finally {
+            // Pages still being read when a chapter joins the scroll are read again after it.
+            read -= reading.filterValues { !it.isCompleted }.keys
+            asked -= probing.filterValues { !it.isCompleted }.keys
         }
     }
     val density = LocalDensity.current.density

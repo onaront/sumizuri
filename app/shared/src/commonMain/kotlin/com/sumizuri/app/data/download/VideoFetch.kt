@@ -31,6 +31,7 @@ import kotlinx.coroutines.withContext
 import okio.Path
 import okio.buffer
 import okio.use
+import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -43,6 +44,10 @@ private const val ResumeTries = 5
 // The bytes saved so far and the address asked last, read by the watch on the speed while the saving writes them.
 internal class Meter(var url: String) {
     var bytes = 0L
+
+    // True while only small files such as subtitles are fetched, which say nothing of the speed.
+    @Volatile
+    var small = false
 }
 
 // The client videos are saved with. A whole file may take minutes, so only a stalled connection gives up.

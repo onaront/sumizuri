@@ -214,7 +214,9 @@ internal object ResultParser {
         val cols = number(rule, "cols")?.toInt() ?: return null
         val rows = number(rule, "rows")?.toInt() ?: return null
         val order = (rule["order"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.doubleOrNull?.toInt() }
-        return Descramble(cols, rows, order).takeIf { order.size == cols * rows }
+        // A piece that is not there would stop the app while it draws the page.
+        if (cols !in 1..MostPieces || rows !in 1..MostPieces || order.size != cols * rows) return null
+        return Descramble(cols, rows, order).takeIf { order.all { it in order.indices } }
     }
 
     private fun tracks(element: JsonElement?): List<SourceTrack> =
@@ -241,6 +243,9 @@ internal object ResultParser {
 
     // The most other names a title keeps, as some sites list dozens.
     private const val MaxAltNames = 30
+
+    // The most tiles a shuffled picture has on one side.
+    private const val MostPieces = 200
 
     // The lock label of the format, such as (Locked, unlocks in 5h 3m), at the end of a chapter name.
     private val LockLabel = Regex("""\s*\(Locked, unlocks in ([^)]*)\)\s*$""", RegexOption.IGNORE_CASE)

@@ -121,19 +121,22 @@ class ListRepository(private val db: AppDatabase) {
         if (all.size >= ListCountLimit) return@withLock null
         val name = freeName(shared.name.ifEmpty { cleanLine(fallbackName, ListNameLimit) }, all.map { it.name })
         val now = nowMillis()
-        val id = dao.insert(
-            ReadingListEntity(
-                uid = newListUid(),
-                name = name,
-                about = shared.about,
-                sortOrder = dao.lastOrder() + 1,
-                made = now,
-                changed = now,
-            ),
-        )
-        val notes = shared.titles.associate { it.title.key to it.note }
-        val added = addLocked(id, shared.titles.map { it.title }, notes)
-        Imported(id, name, added.added)
+        // A list is there whole or not at all.
+        db.withWriteTransaction {
+            val id = dao.insert(
+                ReadingListEntity(
+                    uid = newListUid(),
+                    name = name,
+                    about = shared.about,
+                    sortOrder = dao.lastOrder() + 1,
+                    made = now,
+                    changed = now,
+                ),
+            )
+            val notes = shared.titles.associate { it.title.key to it.note }
+            val added = addLocked(id, shared.titles.map { it.title }, notes)
+            Imported(id, name, added.added)
+        }
     }
 
     suspend fun reorder(ids: List<Long>) = writing.withLock {

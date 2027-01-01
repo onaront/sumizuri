@@ -109,7 +109,13 @@ internal class ChapterPlaces(private val db: AppDatabase) {
                 TriFilter.of(settings.get(FilterBookmarkedKey)),
             )
         }
-        val saved = if (filter.downloaded == TriFilter.Any) emptySet() else db.downloads().doneIds().toHashSet()
+        val saved = if (filter.downloaded ==
+            TriFilter.Any
+        ) {
+            emptySet()
+        } else {
+            db.downloads().doneIdsOf(ref.titleId).toHashSet()
+        }
         return { slot ->
             slot.id == ref.id || (
                 !(skipRead && slot.id in read) &&

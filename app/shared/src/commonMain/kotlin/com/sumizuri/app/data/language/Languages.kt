@@ -248,6 +248,10 @@ object Languages {
         return try {
             guarded("the words of $code could not be fetched") {
                 val got = TranslationSite.words(code)
+                // Words cut short or changed on the way never take the place of the ones that work. The list is read again first, as a newer one may have come out in between.
+                if (!asOffered(code, got.hash) && !(look() && asOffered(code, got.hash))) {
+                    error("they are not the ones the list tells of")
+                }
                 val file =
                     readLanguageFile(got.text)?.takeIf { it.code == code } ?: error("not a file of this language")
                 write("$code.json", got.text)
@@ -262,6 +266,11 @@ object Languages {
             fetching.update { it - code }
         }
     }
+
+    private fun asOffered(code: String, hash: String): Boolean = mutable.value
+        .offer(code)
+        ?.hash
+        .let { it.isNullOrEmpty() || it.equals(hash, ignoreCase = true) }
 
     // Takes the words of a language off the device. A built in language goes back to the words the app came with.
     suspend fun remove(code: String) {

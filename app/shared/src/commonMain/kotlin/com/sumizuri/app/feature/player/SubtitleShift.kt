@@ -1,13 +1,11 @@
 package com.sumizuri.app.feature.player
 
-import com.sumizuri.app.data.download.fileAddress
 import com.sumizuri.app.playback.SubtitleCue
 import com.sumizuri.app.playback.SubtitleParser
 import com.sumizuri.app.playback.fetchBytes
+import com.sumizuri.app.playback.hls.keptForPlayer
 import com.sumizuri.app.source.model.SourceTrack
 import com.sumizuri.app.source.model.SourceVideo
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import okio.FileSystem
 
 // The folder the moved subtitle files are kept in while the app runs.
@@ -43,12 +41,8 @@ private suspend fun shifted(track: SourceTrack, headers: Map<String, String>): S
         if (end <= 0) null else SubtitleCue(start.coerceAtLeast(0), end, cue.text)
     }
     if (cues.isEmpty()) return null
-    val file = ShiftedFolder / "${track.url.hashCode().toUInt()}_${track.offsetMs}.vtt"
-    withContext(Dispatchers.Default) {
-        FileSystem.SYSTEM.createDirectories(ShiftedFolder)
-        FileSystem.SYSTEM.write(file) { writeUtf8(webVtt(cues)) }
-    }
-    return track.copy(url = fileAddress(file.toString()), format = "vtt", offsetMs = 0)
+    val address = keptForPlayer(ShiftedFolder, "${track.offsetMs} ${track.url}", "vtt", webVtt(cues))
+    return track.copy(url = address, format = "vtt", offsetMs = 0)
 }
 
 private fun webVtt(cues: List<SubtitleCue>): String = buildString {

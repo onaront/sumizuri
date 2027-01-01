@@ -75,6 +75,9 @@ interface DownloadDao {
     @Query("SELECT chapterId FROM download WHERE state = 2")
     suspend fun doneIds(): List<Long>
 
+    @Query("SELECT chapterId FROM download WHERE state = 2 AND titleId = :titleId")
+    suspend fun doneIdsOf(titleId: Long): List<Long>
+
     @Query("SELECT chapterId FROM download WHERE state != 2")
     suspend fun openIds(): List<Long>
 

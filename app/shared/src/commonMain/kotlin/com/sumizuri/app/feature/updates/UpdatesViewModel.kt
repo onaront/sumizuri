@@ -32,6 +32,7 @@ import com.sumizuri.app.feature.library.UncategorizedShelf
 import com.sumizuri.app.feature.library.top.shelfTabs
 import com.sumizuri.app.feature.updates.row.feed
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -132,6 +133,9 @@ class UpdatesViewModel(
     // The chapters cleared last, so the undo can bring them back.
     private var lastCleared: List<Long> = emptyList()
 
+    // The clearing under way, which an undo waits for, as only then it is known what to bring back.
+    private var clearing: Job? = null
+
     // Takes the items off the page without marking them read.
     fun onClear(items: List<UpdateItem>) {
         val ids = items.flatMap { it.chapterIds }
@@ -143,14 +147,18 @@ class UpdatesViewModel(
     fun onClearAll() {
         val now = state.value
         if (now.kind != null || now.shelf != null) return onClear(now.items)
-        viewModelScope.launch { lastCleared = library.marks.clearAllUpdates() }
+        clearing = viewModelScope.launch { lastCleared = library.marks.clearAllUpdates() }
     }
 
     fun onUndoClear() {
-        val ids = lastCleared
-        lastCleared = emptyList()
-        viewModelScope.launch { library.marks.setUpdatesCleared(ids, false) }
+        viewModelScope.launch {
+            clearing?.join()
+            val ids = lastCleared
+            lastCleared = emptyList()
+            library.marks.setUpdatesCleared(ids, false)
+        }
     }
+
     fun onUpdate() {
         viewModelScope.launch { sync.refreshLibrary() }
     }

@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.sumizuri.app.data.profile.PinAnswer
-import com.sumizuri.app.data.profile.ProfileLock
 import com.sumizuri.app.shared.resources.Res
 import com.sumizuri.app.shared.resources.cancel
 import com.sumizuri.app.shared.resources.lock_pin_mismatch
@@ -37,6 +36,7 @@ import com.sumizuri.app.ui.security.PinMaxLength
 import com.sumizuri.app.ui.security.PinMinLength
 import com.sumizuri.app.ui.security.pinDigits
 import org.jetbrains.compose.resources.StringResource
+import kotlin.time.Duration
 
 // Asks for a new PIN twice. It takes digits only, at least four of them, and both must match.
 @Composable
@@ -95,16 +95,21 @@ private fun PinField(value: String, label: StringResource, onChange: (String) ->
     )
 }
 
-// Asks for the PIN a profile has now, before it is changed or taken away.
+// Asks for the PIN of now, before it is changed or taken away.
 @Composable
-internal fun CurrentPinDialog(lock: ProfileLock, onDismiss: () -> Unit, onRight: () -> Unit) {
+internal fun CurrentPinDialog(
+    waitLeft: () -> Duration,
+    check: suspend (String) -> PinAnswer,
+    onDismiss: () -> Unit,
+    onRight: () -> Unit,
+) {
     AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.profile_pin_current)) },
         text = {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                PinEntry(stringResource(Res.string.profile_pin_next), waitLeft = lock::waitLeft) { pin ->
-                    lock.check(pin).also { if (it == PinAnswer.Right) onRight() }
+                PinEntry(stringResource(Res.string.profile_pin_next), waitLeft = waitLeft) { pin ->
+                    check(pin).also { if (it == PinAnswer.Right) onRight() }
                 }
             }
         },

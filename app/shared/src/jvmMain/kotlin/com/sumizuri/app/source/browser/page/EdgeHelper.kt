@@ -45,14 +45,21 @@ class EdgeHelper(private val program: File, private val profile: File) {
     // The helper cannot run here, such as on a computer without WebView2, so the app keeps its own browser.
     class Unavailable(message: String) : Exception(message)
 
-    private class Run(val process: Process, val writer: BufferedWriter, val proxy: String?)
+    // The helper as it runs now, with what waits for its answers and the windows whose closing is waited for. A helper started later counts its pages from one again, so neither is ever shared.
+    private class Run(
+        val process: Process,
+        val writer: BufferedWriter,
+        val proxy: String?,
+        val waiting: ConcurrentHashMap<Long, CompletableDeferred<JsonObject>>,
+        val closed: ConcurrentHashMap<Long, CompletableDeferred<Unit>>,
+    )
 
     private val lock = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val waiting = ConcurrentHashMap<Long, CompletableDeferred<JsonObject>>()
-    private val closed = ConcurrentHashMap<Long, CompletableDeferred<Unit>>()
     private val next = AtomicLong()
     private val pages = AtomicInteger()
+
+    @Volatile
     private var run: Run? = null
     private var idle: Job? = null
 
@@ -67,7 +74,7 @@ class EdgeHelper(private val program: File, private val profile: File) {
         val running = running()
         val id = next.incrementAndGet()
         val answer = CompletableDeferred<JsonObject>()
-        waiting[id] = answer
+        running.waiting[id] = answer
         try {
             val line = JsonObject(fields + mapOf("id" to JsonPrimitive(id), "op" to JsonPrimitive(op))).toString()
             withContext(Dispatchers.IO) {
@@ -83,7 +90,7 @@ class EdgeHelper(private val program: File, private val profile: File) {
             reply.string("error")?.let { throw PageLoadException(it) }
             return reply
         } finally {
-            waiting.remove(id)
+            running.waiting.remove(id)
         }
     }
 
@@ -103,7 +110,14 @@ class EdgeHelper(private val program: File, private val profile: File) {
     }
 
     // Waits until the person closes the window of this page.
-    suspend fun awaitClosed(page: Long) = closed.getOrPut(page) { CompletableDeferred() }.await()
+    suspend fun awaitClosed(page: Long) {
+        val closed = run?.closed ?: return
+        try {
+            closed.getOrPut(page) { CompletableDeferred() }.await()
+        } finally {
+            closed.remove(page)
+        }
+    }
 
     private suspend fun running(): Run = lock.withLock {
         broken?.let { throw Unavailable(it) }
@@ -120,7 +134,9 @@ class EdgeHelper(private val program: File, private val profile: File) {
         val process = ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD).start()
         val hello = CompletableDeferred<JsonObject?>()
         val reader = process.inputStream.bufferedReader()
-        thread(isDaemon = true, name = "browser-helper") { listen(reader, hello) }
+        val waiting = ConcurrentHashMap<Long, CompletableDeferred<JsonObject>>()
+        val closed = ConcurrentHashMap<Long, CompletableDeferred<Unit>>()
+        thread(isDaemon = true, name = "browser-helper") { listen(reader, hello, waiting, closed) }
         val said = withTimeoutOrNull(20.seconds) { hello.await() }
         if (said?.get("ready") != JsonPrimitive(true)) {
             process.destroy()
@@ -131,10 +147,15 @@ class EdgeHelper(private val program: File, private val profile: File) {
             throw Unavailable(why ?: "The browser helper did not start")
         }
         AppLog.info(Tag, "the browser helper started on WebView2 ${said.string("engine").orEmpty()}")
-        Run(process, process.outputStream.bufferedWriter(), proxy)
+        Run(process, process.outputStream.bufferedWriter(), proxy, waiting, closed)
     }
 
-    private fun listen(reader: BufferedReader, hello: CompletableDeferred<JsonObject?>) {
+    private fun listen(
+        reader: BufferedReader,
+        hello: CompletableDeferred<JsonObject?>,
+        waiting: ConcurrentHashMap<Long, CompletableDeferred<JsonObject>>,
+        closed: ConcurrentHashMap<Long, CompletableDeferred<Unit>>,
+    ) {
         try {
             while (true) {
                 val line = reader.readLine() ?: break

@@ -232,7 +232,9 @@ class LibrarySyncer(
             val fetchedBefore = client.rowBytesFetched
             var saved = readRowBase(rowsPath)
             val pullStarted = nowMillis()
-            var pulled = exchange.pull(saved?.head ?: 0)
+            // What was left out until now went by unseen, so a part turned back on is read from the start once.
+            val partAdded = saved?.parts?.let(parts::addsTo) == true
+            var pulled = exchange.pull(if (partAdded) 0 else saved?.head ?: 0)
             // The server holds fewer changes than this device saw, such as after it was set up again, so this device joins it again from the start.
             if (saved != null && pulled.serverHead < saved.head) {
                 AppLog.warn(
@@ -267,7 +269,7 @@ class LibrarySyncer(
             val localText = packLibrary(writer, withSources, withSettings)
             // Nothing came from the server and the library is as it was at the last sync, so reading it all to merge would change nothing.
             val reposKnown = !withSources || saved?.repos != null
-            if (reposKnown && pulled.rows.isEmpty() && saved?.print == printOf(localText)) {
+            if (reposKnown && !partAdded && pulled.rows.isEmpty() && saved?.print == printOf(localText)) {
                 AppLog.info("sync", "nothing changed on either side")
                 return SyncRun.Done(nowMillis(), 0, sent = false, fetchedBytes = fetchedBytes)
             }
@@ -300,7 +302,7 @@ class LibrarySyncer(
             val entries = SyncRowCodec.entriesOf(afterText)
             val send = SyncRowCodec.changed(after, rowsServer, parts, entries, serverExtras, repos?.server)
             fun agreed(head: Long, extras: JsonObject?) =
-                RowBase(after.only(parts), head, extras, printOf(afterText), repos?.here)
+                RowBase(after.only(parts), head, extras, printOf(afterText), repos?.here, parts)
             if (send.isEmpty()) {
                 writeRowBase(rowsPath, agreed(pulled.head, serverExtras))
                 AppLog.info("sync", "nothing to send")

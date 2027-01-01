@@ -194,6 +194,8 @@ class AppUpdater(private val settings: SettingsRepository, private val scope: Co
         mutableDownload.value = UpdateDownload(asset, total = asset.size)
         downloading = scope.launch(Dispatchers.IO) {
             try {
+                // The file is run on this device, so it only comes over a line nobody can change it on.
+                if (!asset.url.startsWith("https://", ignoreCase = true)) error("The download is not from a secure address")
                 val folder = UpdateInstaller.folder()
                 FileSystem.SYSTEM.deleteRecursively(folder)
                 FileSystem.SYSTEM.createDirectories(folder)

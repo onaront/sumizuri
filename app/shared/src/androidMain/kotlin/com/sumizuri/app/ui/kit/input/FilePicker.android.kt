@@ -100,22 +100,30 @@ private class NewFile : ActivityResultContract<String, Uri?>() {
 @Composable
 actual fun rememberImagePicker(onPicked: (ByteArray) -> Unit): () -> Unit {
     val resolver = LocalContext.current.contentResolver
+    val scope = rememberCoroutineScope()
+    val latest = rememberUpdatedState(onPicked)
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        val bytes = uri?.let {
-            runCatching {
-                resolver
-                    .openInputStream(
-                        it,
-                    )?.use { stream -> stream.readBytes() }
-            }.getOrNull()
+        if (uri == null) return@rememberLauncherForActivityResult
+        // A picture from the cloud may take seconds to come, so the screen does not wait for it.
+        scope.launch {
+            val bytes = withContext(Dispatchers.IO) {
+                runCatching { resolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+            }
+            if (bytes != null) latest.value(bytes)
         }
-        if (bytes != null) onPicked(bytes)
     }
     return { launcher.launch("image/*") }
 }
 
 actual fun squareAvatar(bytes: ByteArray, size: Int): ByteArray? {
-    val picture = runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull() ?: return null
+    // A photo of a camera is read smaller, as a whole one takes over a hundred megabytes for this small picture.
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    var part = 1
+    while (minOf(bounds.outWidth, bounds.outHeight) / (part * 2) >= size) part *= 2
+    val smaller = BitmapFactory.Options().apply { inSampleSize = part }
+    val picture =
+        runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, smaller) }.getOrNull() ?: return null
     val side = minOf(picture.width, picture.height)
     val square = Bitmap.createBitmap(picture, (picture.width - side) / 2, (picture.height - side) / 2, side, side)
     val scaled = Bitmap.createScaledBitmap(square, size, size, true)

@@ -7,7 +7,7 @@
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>en</string>
-		<string>ja</string>
+		<string>es</string>
 	</array>
 	<key>CFBundleDisplayName</key>
 	<string>$(SUMIZURI_NAME)</string>
